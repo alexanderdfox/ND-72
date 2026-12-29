@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>ND-72 Polar-Harmonic Wave Processor — Full Die Schematic</title>
+<title>ND-72 Polar-Harmonic CPU — 72× Live Analog Circuit Simulator</title>
 <style>
   :root {
     --bg: #04070d;
-    --panel: rgba(8, 15, 26, 0.88);
-    --stroke: rgba(125, 211, 252, 0.22);
+    --panel: rgba(8, 15, 26, 0.90);
+    --stroke: rgba(125, 211, 252, 0.24);
     --ink: #e2eef8;
     --muted: #7c96b0;
     --cyan: #38bdf8;
@@ -36,44 +36,87 @@
     border: 1px solid var(--stroke);
     backdrop-filter: blur(12px);
     border-radius: 10px;
-    padding: 12px 14px;
-    font-size: 12px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    padding: 10px 12px;
+    font-size: 11px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55);
   }
-  .hud-tl { top: 14px; left: 14px; max-width: 320px; }
+  .hud-tl { top: 12px; left: 12px; max-width: 310px; }
   .hud-tl h1 {
-    margin: 0 0 2px; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ice);
+    margin: 0 0 2px; font-size: 13px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--ice);
   }
-  .hud-tl .sub { font-size: 11px; color: var(--muted); line-height: 1.4; }
-  .hud-bl { bottom: 14px; left: 14px; display: flex; gap: 8px; align-items: center; padding: 8px 10px; }
-  .hud-tr { top: 14px; right: 14px; width: 220px; }
-  .hud-tr h2 {
-    margin: 0 0 8px; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan);
+  .hud-tl .sub { font-size: 10.5px; color: var(--muted); line-height: 1.38; }
+
+  .hud-tr { top: 12px; right: 12px; width: 226px; }
+  .hud-tr h2, .hud-br h2 {
+    margin: 0 0 6px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan);
   }
   .layer-row {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 4px 0; font-size: 11px; color: var(--ink); cursor: pointer;
+    padding: 3px 0; font-size: 10.5px; color: var(--ink); cursor: pointer;
   }
   .layer-row input { accent-color: var(--cyan); cursor: pointer; }
-  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 
-  .hud-br { bottom: 14px; right: 14px; width: 260px; font-size: 11px; line-height: 1.45; }
-  .hud-br .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--cyan); margin-bottom: 4px; }
-  .hud-br .detail { color: var(--muted); }
-  .hud-br strong { color: var(--ice); }
+  .hud-bl {
+    bottom: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    padding: 8px 10px; max-width: 520px;
+  }
+  .hud-br {
+    bottom: 12px; right: 12px; width: 356px;
+  }
+  .scope-wrap {
+    background: #03060b; border: 1px solid rgba(56,189,248,0.18); border-radius: 6px;
+    overflow: hidden; margin-top: 6px;
+  }
+  #scopeCanvas { display: block; width: 100%; height: 118px; }
+  .node-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 6px;
+    font-variant-numeric: tabular-nums; font-size: 10px;
+  }
+  .node-chip {
+    background: rgba(14, 28, 48, 0.72); border: 1px solid rgba(125,211,252,0.14);
+    border-radius: 5px; padding: 4px 6px;
+  }
+  .node-chip .k { color: var(--muted); display: block; font-size: 9px; letter-spacing: 0.08em; }
+  .node-chip .v { color: var(--ice); font-weight: 600; font-size: 11px; }
+
+  .sim-bar {
+    display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap;
+  }
+  .sim-bar label { color: var(--muted); font-size: 10px; display: inline-flex; align-items: center; gap: 4px; }
+  select, input[type="range"] {
+    background: rgba(14,28,48,0.92); color: var(--ink); border: 1px solid var(--stroke);
+    border-radius: 5px; padding: 3px 5px; font-size: 10.5px;
+  }
+  input[type="range"] { width: 68px; accent-color: var(--cyan); padding: 0; }
 
   button {
-    background: rgba(14, 28, 48, 0.9);
+    background: rgba(14, 28, 48, 0.92);
     color: var(--ink);
     border: 1px solid var(--stroke);
     border-radius: 6px;
-    padding: 5px 10px;
-    font-size: 11px;
+    padding: 4px 9px;
+    font-size: 10.5px;
     cursor: pointer;
     font-variant-numeric: tabular-nums;
   }
   button:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.95); }
-  .coords { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 11px; margin-left: 6px; }
+  button.active { border-color: var(--emerald); color: var(--emerald); }
+  button.pulse-btn { border-color: var(--rose); color: #fecdd3; }
+  .coords { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 10.5px; }
+
+  /* Floating Live Circuit Modal */
+  #circuitModal {
+    position: fixed; z-index: 40; left: 12px; top: 106px; width: 420px; max-width: calc(100vw - 24px);
+    background: rgba(6, 12, 22, 0.95); border: 1px solid var(--stroke); border-radius: 10px;
+    padding: 10px 12px; box-shadow: 0 14px 40px rgba(0,0,0,0.65); display: none;
+  }
+  #circuitModal.open { display: block; }
+  #circuitModal header {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+  }
+  #circuitModal header strong { font-size: 11px; letter-spacing: 0.1em; color: var(--ice); text-transform: uppercase; }
+  .specs { font-size: 9.5px; color: var(--muted); line-height: 1.45; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -85,7 +128,7 @@
       <path d="M 50 0 L 50 100 M 0 50 L 100 50" fill="none" stroke="rgba(56,189,248,0.03)" stroke-width="0.6"/>
     </pattern>
     <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="rgba(56,189,248,0.35)"/>
+      <stop offset="0%" stop-color="rgba(56,189,248,0.38)"/>
       <stop offset="60%" stop-color="rgba(14,116,144,0.12)"/>
       <stop offset="100%" stop-color="rgba(4,7,13,0)"/>
     </radialGradient>
@@ -101,7 +144,6 @@
     <circle cx="0" cy="0" r="990" fill="none" stroke="rgba(125,211,252,0.18)" stroke-width="1.5" stroke-dasharray="12 8"/>
     <circle cx="0" cy="0" r="320" fill="url(#coreGlow)"/>
 
-    <!-- Layers populated procedurally for 100% exact CAD polar geometry -->
     <g id="layer-power"></g>
     <g id="layer-traces"></g>
     <g id="layer-cache"></g>
@@ -114,34 +156,128 @@
 </svg>
 
 <div class="hud hud-tl">
-  <h1>ND-72 Polar-Harmonic CPU</h1>
+  <h1>ND-72 Polar-Harmonic CPU • 72× Live Sim</h1>
   <div class="sub">
-    72-Sector Concentric Wave-Execution Die • Zero-Skew Radial Topology<br/>
-    Inspired by <strong>NullDrift 1P 3D Vector</strong> gameplay mechanics.
+    72 independent analog sector cells replicating your EveryCircuit schematic:<br/>
+    <strong>Rinj</strong> 300Ω • <strong>Cbin</strong> 470nF • <strong>Rlk</strong> 22kΩ • <strong>Ralu</strong> 2kΩ • <strong>Rin/Rhys</strong> 10k/100kΩ • <strong>Rdmp</strong> 100Ω • <strong>VTH</strong> 3.6V
   </div>
 </div>
 
 <div class="hud hud-tr">
   <h2>Schematic Layers</h2>
   <label class="layer-row"><span><span class="swatch" style="background:#38bdf8"></span>72-Sector Signal Traces</span><input type="checkbox" checked data-layer="layer-traces"/></label>
-  <label class="layer-row"><span><span class="swatch" style="background:#f59e0b"></span>72-Bin Coalescence Cache</span><input type="checkbox" checked data-layer="layer-cache"/></label>
-  <label class="layer-row"><span><span class="swatch" style="background:#bae6fd"></span>Polar Waveguide & ALU Nodes</span><input type="checkbox" checked data-layer="layer-waveguides"/></label>
-  <label class="layer-row"><span><span class="swatch" style="background:#fb7185"></span>Harmonic Pulse Flush Ring</span><input type="checkbox" checked data-layer="layer-pulse"/></label>
-  <label class="layer-row"><span><span class="swatch" style="background:#34d399"></span>Power & Analog Noise Rails</span><input type="checkbox" checked data-layer="layer-power"/></label>
-  <label class="layer-row"><span><span class="swatch" style="background:#a78bfa"></span>Icosahedral Core & I/O Pads</span><input type="checkbox" checked data-layer="layer-io"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#f59e0b"></span>72× Coalescence Cache (Cbin)</span><input type="checkbox" checked data-layer="layer-cache"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#bae6fd"></span>ALU Gates (Malu / Ualu)</span><input type="checkbox" checked data-layer="layer-waveguides"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#fb7185"></span>Harmonic Pulse Flush (Ufl/Mfl)</span><input type="checkbox" checked data-layer="layer-pulse"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#34d399"></span>Dithered VDD_RAIL (Rd/Cd)</span><input type="checkbox" checked data-layer="layer-power"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#a78bfa"></span>I-CCC Core & Horizon I/O</span><input type="checkbox" checked data-layer="layer-io"/></label>
   <label class="layer-row"><span><span class="swatch" style="background:#e2eef8"></span>CAD Labels & Dimensions</span><input type="checkbox" checked data-layer="layer-labels"/></label>
 </div>
 
 <div class="hud hud-bl">
+  <button id="btnPlay" class="active">❚❚ Pause</button>
+  <button id="btnReset">Reset</button>
+  <button id="btnBurst" class="pulse-btn">Shard Burst</button>
+  <button id="btnCell">Sector Schematic</button>
+  <label class="coords">Speed <input id="speedSlider" type="range" min="0.1" max="2.5" step="0.1" value="0.6"/></label>
   <button id="btnZoomIn">+</button>
   <button id="btnZoomOut">−</button>
-  <button id="btnFit">Fit Die</button>
+  <button id="btnFit">Fit</button>
   <span class="coords" id="zoomReadout">100%</span>
 </div>
 
-<div class="hud hud-br" id="inspector">
-  <div class="label">Component Inspector</div>
-  <div class="detail">Hover or click any sector, bus, ALU node, or core block. Scroll to zoom, drag to pan across the full 72-sector trace.</div>
+<div class="hud hud-br">
+  <h2>Live Oscilloscope — <span id="selTitle">Sector S00</span></h2>
+  <div class="sim-bar">
+    <label>Sector
+      <select id="sectorSelect"></select>
+    </label>
+    <span class="coords" id="simStats">Flushes: 0 • t=0.00ms</span>
+  </div>
+  <div class="scope-wrap">
+    <canvas id="scopeCanvas" width="330" height="118"></canvas>
+  </div>
+  <div class="node-grid">
+    <div class="node-chip"><span class="k" style="color:#f59e0b">V_CACHE</span><span class="v" id="valCache">0.00 V</span></div>
+    <div class="node-chip"><span class="k" style="color:#7dd3fc">V_SHARD</span><span class="v" id="valShard">0.00 V</span></div>
+    <div class="node-chip"><span class="k" style="color:#fb7185">BUS_FLUSH</span><span class="v" id="valFlush">0.00 V</span></div>
+    <div class="node-chip"><span class="k" style="color:#34d399">V_ALU_GATE</span><span class="v" id="valAlu">0.00 V</span></div>
+    <div class="node-chip"><span class="k" style="color:#a78bfa">CMP_P</span><span class="v" id="valCmp">0.00 V</span></div>
+    <div class="node-chip"><span class="k" style="color:#bae6fd">VDD_RAIL</span><span class="v" id="valVdd">5.00 V</span></div>
+  </div>
+</div>
+
+<!-- Live Per-Sector Schematic View matching uploaded EveryCircuit PNG -->
+<div id="circuitModal">
+  <header>
+    <strong id="cellModalTitle">Unit Cell S00 — Live Node Schematic</strong>
+    <button id="btnCloseCell">✕</button>
+  </header>
+  <svg viewBox="0 0 400 185" width="100%" height="185" style="background:#03060b;border-radius:6px;border:1px solid rgba(56,189,248,0.18)">
+    <!-- Top VDD_RAIL -->
+    <line x1="20" y1="20" x2="380" y2="20" stroke="#34d399" stroke-width="1.5"/>
+    <text x="24" y="14" fill="#34d399" font-size="9" font-family="monospace">VDD_RAIL (<tspan id="scVdd">5.00V</tspan>)</text>
+    <!-- Shard Injector -->
+    <rect x="20" y="55" width="38" height="22" rx="4" fill="#0b1829" stroke="#7dd3fc"/>
+    <text x="39" y="69" text-anchor="middle" fill="#7dd3fc" font-size="8" font-family="monospace">VSH 1ms</text>
+    <line x1="58" y1="66" x2="82" y2="66" stroke="#7dd3fc" stroke-width="1.5"/>
+    <rect x="82" y="59" width="36" height="14" fill="#0b1829" stroke="#7dd3fc"/>
+    <text x="100" y="69" text-anchor="middle" fill="#e2eef8" font-size="7.5" font-family="monospace">300Ω</text>
+    <line x1="118" y1="66" x2="132" y2="66" stroke="#7dd3fc" stroke-width="1.5"/>
+    <polygon points="132,59 146,66 132,73" fill="#38bdf8"/>
+    <line x1="146" y1="59" x2="146" y2="73" stroke="#bae6fd" stroke-width="1.5"/>
+    <text x="139" y="53" text-anchor="middle" fill="#94a3b8" font-size="7" font-family="monospace">Dinj</text>
+    <!-- V_CACHE node -->
+    <line x1="146" y1="66" x2="265" y2="66" stroke="#f59e0b" stroke-width="2"/>
+    <circle cx="195" cy="66" r="3" fill="#f59e0b"/>
+    <text x="195" y="55" text-anchor="middle" fill="#fde68a" font-size="8" font-family="monospace">V_CACHE <tspan id="scCache">0.00V</tspan></text>
+    <!-- Dclp to VDD_RAIL -->
+    <line x1="195" y1="66" x2="195" y2="42" stroke="#f59e0b" stroke-width="1.2"/>
+    <polygon points="189,42 195,30 201,42" fill="#e2eef8"/>
+    <line x1="189" y1="30" x2="201" y2="30" stroke="#e2eef8" stroke-width="1.2"/>
+    <line x1="195" y1="30" x2="195" y2="20" stroke="#34d399" stroke-width="1.2"/>
+    <text x="205" y="39" fill="#94a3b8" font-size="7" font-family="monospace">Dclp</text>
+    <!-- Cbin & Rlk -->
+    <line x1="175" y1="66" x2="175" y2="95" stroke="#f59e0b" stroke-width="1.2"/>
+    <line x1="167" y1="95" x2="183" y2="95" stroke="#bae6fd" stroke-width="2"/>
+    <line x1="167" y1="101" x2="183" y2="101" stroke="#bae6fd" stroke-width="2"/>
+    <line x1="175" y1="101" x2="175" y2="125" stroke="#64748b" stroke-width="1.2"/>
+    <text x="150" y="101" fill="#94a3b8" font-size="7" font-family="monospace">470nF</text>
+    <line x1="215" y1="66" x2="215" y2="85" stroke="#f59e0b" stroke-width="1.2"/>
+    <rect x="209" y="85" width="12" height="26" fill="#0b1829" stroke="#f59e0b"/>
+    <line x1="215" y1="111" x2="215" y2="125" stroke="#64748b" stroke-width="1.2"/>
+    <text x="225" y="101" fill="#94a3b8" font-size="7" font-family="monospace">22kΩ</text>
+    <!-- ALU Shunt -->
+    <line x1="125" y1="66" x2="125" y2="126" stroke="#34d399" stroke-width="1.2" stroke-dasharray="3 2"/>
+    <rect x="115" y="126" width="20" height="24" rx="3" fill="#0b1829" stroke="#34d399"/>
+    <text x="125" y="141" text-anchor="middle" fill="#34d399" font-size="7" font-family="monospace">Malu</text>
+    <text x="125" y="162" text-anchor="middle" fill="#94a3b8" font-size="7" font-family="monospace">Ralu 2kΩ • <tspan id="scAlu">0.00V</tspan></text>
+    <!-- Schmitt Trigger Flush -->
+    <rect x="242" y="59" width="28" height="14" fill="#0b1829" stroke="#a78bfa"/>
+    <text x="256" y="69" text-anchor="middle" fill="#e2eef8" font-size="7" font-family="monospace">10kΩ</text>
+    <line x1="270" y1="66" x2="292" y2="66" stroke="#a78bfa" stroke-width="1.5"/>
+    <polygon points="292,52 332,76 292,100" fill="#0b1829" stroke="#fb7185" stroke-width="1.5"/>
+    <text x="304" y="79" fill="#fecdd3" font-size="7.5" font-family="monospace">Ufl</text>
+    <text x="282" y="50" text-anchor="middle" fill="#a78bfa" font-size="7" font-family="monospace">CMP_P <tspan id="scCmp">0.00V</tspan></text>
+    <text x="275" y="96" text-anchor="end" fill="#94a3b8" font-size="7" font-family="monospace">VTH 3.6V</text>
+    <!-- Rhys feedback -->
+    <path d="M 332 76 L 350 76 L 350 38 L 280 38 L 280 66" fill="none" stroke="#fb7185" stroke-width="1.2"/>
+    <rect x="303" y="31" width="32" height="13" fill="#0b1829" stroke="#fb7185"/>
+    <text x="319" y="40" text-anchor="middle" fill="#fecdd3" font-size="6.8" font-family="monospace">100kΩ</text>
+    <!-- Mfl + Rdmp -->
+    <line x1="350" y1="76" x2="350" y2="128" stroke="#fb7185" stroke-width="1.4"/>
+    <rect x="338" y="128" width="24" height="24" rx="3" fill="#0b1829" stroke="#fb7185"/>
+    <text x="350" y="143" text-anchor="middle" fill="#fecdd3" font-size="7" font-family="monospace">Mfl</text>
+    <text x="350" y="164" text-anchor="middle" fill="#fb7185" font-size="7.5" font-family="monospace">FLUSH <tspan id="scFlush">0.00V</tspan></text>
+    <text x="350" y="118" text-anchor="middle" fill="#94a3b8" font-size="7" font-family="monospace">Rdmp 100Ω</text>
+    <!-- GND bar -->
+    <line x1="160" y1="125" x2="228" y2="125" stroke="#475569" stroke-width="1.5"/>
+    <text x="194" y="135" text-anchor="middle" fill="#64748b" font-size="7" font-family="monospace">GND 0V</text>
+  </svg>
+  <div class="specs">
+    Shared Refs: <strong>VREF</strong>=5V • <strong>SIN/COS</strong>=1kHz • <strong>VTH</strong>=3.6V • <strong>VDD_RAW</strong>=5V + <strong>DITH</strong>=330Hz via <strong>Rd</strong>=100Ω / <strong>Cd</strong>=10µF<br/>
+    Each of the 72 sectors runs this exact ODE model continuously per animation frame.
+  </div>
 </div>
 
 <script>
@@ -154,16 +290,146 @@
     return node;
   };
 
-  const ARC_BINS = 72;
+  // =========================================================================
+  // EXACT CIRCUIT PARAMETERS FROM UPLOADED EVERYCIRCUIT SCHEMATIC
+  // =========================================================================
+  const N_SECTORS = 72;
   const TWO_PI = Math.PI * 2;
-  const R_CORE = 165;
-  const R_CACHE_IN = 210;
-  const R_CACHE_OUT = 290;
-  const R_BAND_MIN = 380;
-  const R_BAND_MAX = 630;
-  const R_HORIZON = 860;
-  const R_IO = 945;
+  const C = {
+    VREF: 5.0,
+    VTH: 3.6,
+    V25: 2.5,
+    VDD_RAW: 5.0,
+    Rd: 100.0,
+    Cd: 10e-6,
+    Rinj: 300.0,
+    Cbin: 470e-9,
+    Rlk: 22000.0,
+    Ralu: 2000.0,
+    Rdmp: 100.0,
+    Rin: 10000.0,
+    Rhys: 100000.0,
+    Vf_diode: 0.65,
+    f_DITH: 330.0,
+    f_SIN: 1000.0,
+    f_LFO: 100.0,
+    pulsePeriod: 0.001 // 1 ms VSH
+  };
 
+  // Simulation state for all 72 independent sectors
+  const sim = {
+    running: true,
+    t: 0, // simulated seconds
+    speed: 0.6, // ms per real-time second scaling factor
+    vddRail: 5.0,
+    totalFlushes: 0,
+    selected: 0,
+    sectors: Array.from({ length: N_SECTORS }, (_, i) => ({
+      id: i,
+      phase: (i / N_SECTORS) * TWO_PI,
+      dutyOffset: (i * 0.00017) % C.pulsePeriod,
+      vCache: (i % 7) * 0.25,
+      vShard: 0,
+      vAluGate: 0,
+      vCmpP: 0,
+      busFlush: 0,
+      flushing: false,
+      burstTimer: 0,
+      flash: 0
+    }))
+  };
+
+  // Ring buffer oscilloscope for selected sector
+  const SCOPE_LEN = 220;
+  const scopeBuf = {
+    shard: new Float32Array(SCOPE_LEN),
+    cache: new Float32Array(SCOPE_LEN),
+    alu: new Float32Array(SCOPE_LEN),
+    flush: new Float32Array(SCOPE_LEN),
+    idx: 0
+  };
+
+  function stepCircuit(dtReal) {
+    // Sub-stepped Euler integration in real physical time (scaled for visibility)
+    // 1 real second at speed=1.0 simulates 2.5 ms of analog time
+    const totalSimDt = dtReal * 0.0025 * sim.speed;
+    const subSteps = 20;
+    const dt = totalSimDt / subSteps;
+
+    for (let s = 0; s < subSteps; s++) {
+      sim.t += dt;
+
+      // Shared Pink-Noise / Dithered VDD_RAIL (VDD0 + 330Hz DITH through Rd=100Ω, Cd=10µF)
+      const vDith = 0.28 * Math.sin(TWO_PI * C.f_DITH * sim.t) + 0.14 * Math.sin(TWO_PI * 137 * sim.t + 1.1);
+      const vRaw = C.VDD_RAW + vDith;
+      sim.vddRail += ((vRaw - sim.vddRail) / (C.Rd * C.Cd)) * dt;
+
+      for (let i = 0; i < N_SECTORS; i++) {
+        const sec = sim.sectors[i];
+
+        // 1. Horizon Shard Injector (VSH 1ms pulse + manual burst)
+        const pPhase = ((sim.t + sec.dutyOffset) % C.pulsePeriod) / C.pulsePeriod;
+        const autoOn = pPhase < 0.38;
+        if (sec.burstTimer > 0) sec.burstTimer = Math.max(0, sec.burstTimer - dt);
+        sec.vShard = (autoOn || sec.burstTimer > 0) ? C.VREF : 0.0;
+
+        // Current through Rinj + Dinj into V_CACHE
+        let iInj = 0;
+        const vDrop = sec.vShard - C.Vf_diode - sec.vCache;
+        if (vDrop > 0) iInj = vDrop / C.Rinj;
+
+        // 2. Polar ALU Interceptor (100Hz LFO compared against V25=2.5V)
+        const vLfo = 2.5 + 2.5 * Math.sin(TWO_PI * C.f_LFO * sim.t + sec.phase);
+        sec.vAluGate = vLfo > C.V25 ? sim.vddRail : 0.0;
+        const iAlu = sec.vAluGate > 2.5 ? sec.vCache / C.Ralu : 0;
+
+        // 3. Leakage resistor Rlk = 22kΩ
+        const iLeak = sec.vCache / C.Rlk;
+
+        // 4. Harmonic Pulse Flush Schmitt Trigger (Rin=10k, Rhys=100k, VTH=3.6V)
+        const prevFlush = sec.flushing;
+        const vOut = sec.flushing ? sim.vddRail : 0.0;
+        sec.vCmpP = (sec.vCache * C.Rhys + vOut * C.Rin) / (C.Rin + C.Rhys);
+        if (!sec.flushing && sec.vCmpP > C.VTH) {
+          sec.flushing = true;
+          sec.flash = 1.0;
+          sim.totalFlushes++;
+        } else if (sec.flushing && sec.vCache < 0.85) {
+          // Reset hysteresis once Cbin dumps below hold floor
+          sec.flushing = false;
+        }
+        sec.busFlush = sec.flushing ? sim.vddRail : 0.0;
+
+        // Discharge through Mfl + Rdmp (100Ω)
+        const iDump = sec.flushing ? sec.vCache / C.Rdmp : 0;
+
+        // Integrate Cbin (470nF)
+        const iNet = iInj - iLeak - iAlu - iDump;
+        sec.vCache += (iNet / C.Cbin) * dt;
+
+        // Clamp diode Dclp to VDD_RAIL + Vf and GND floor
+        if (sec.vCache > sim.vddRail + 0.15) sec.vCache = sim.vddRail + 0.15;
+        if (sec.vCache < 0) sec.vCache = 0;
+
+        if (sec.flash > 0) sec.flash = Math.max(0, sec.flash - dt * 1600);
+        if (!prevFlush && sec.flushing) sec.flash = 1.0;
+      }
+    }
+
+    // Push selected sector sample to oscilloscope ring buffer
+    const sel = sim.sectors[sim.selected];
+    const k = scopeBuf.idx;
+    scopeBuf.shard[k] = sel.vShard;
+    scopeBuf.cache[k] = sel.vCache;
+    scopeBuf.alu[k] = sel.vAluGate;
+    scopeBuf.flush[k] = sel.busFlush;
+    scopeBuf.idx = (k + 1) % SCOPE_LEN;
+  }
+
+  // =========================================================================
+  // 72-SECTOR POLAR DIE SVG GEOMETRY
+  // =========================================================================
+  const R_CORE = 165, R_CACHE_IN = 210, R_CACHE_OUT = 290, R_BAND_MIN = 380, R_BAND_MAX = 630, R_HORIZON = 860, R_IO = 945;
   const gPower = document.getElementById("layer-power");
   const gTraces = document.getElementById("layer-traces");
   const gCache = document.getElementById("layer-cache");
@@ -172,173 +438,241 @@
   const gCore = document.getElementById("layer-core");
   const gIO = document.getElementById("layer-io");
   const gLabels = document.getElementById("layer-labels");
-  const inspector = document.getElementById("inspector");
 
-  const bindInspect = (node, title, desc) => {
-    node.style.cursor = "pointer";
-    node.addEventListener("mouseenter", () => {
-      inspector.innerHTML = `<div class="label">${title}</div><div class="detail">${desc}</div>`;
-    });
-  };
+  const sectorSelect = document.getElementById("sectorSelect");
+  const cachePaths = [];
+  const ioPads = [];
+  const tracePaths = [];
+  const aluNodes = [];
+  const flushRings = [];
 
-  // 1. Power & Analog Pink-Noise Thermal Dither Rails
+  // Power rings
   [190, 330, 505, 680, 790, 905].forEach((r, idx) => {
-    const ring = el("circle", {
+    el("circle", {
       cx: 0, cy: 0, r, fill: "none",
-      stroke: idx % 2 === 0 ? "rgba(52,211,153,0.32)" : "rgba(52,211,153,0.16)",
+      stroke: idx % 2 === 0 ? "rgba(52,211,153,0.30)" : "rgba(52,211,153,0.14)",
       "stroke-width": idx === 2 ? 3 : 1.5,
       "stroke-dasharray": idx % 2 === 0 ? "none" : "6 10"
     }, gPower);
-    bindInspect(ring, `VDD/VSS Concentric Ring #${idx + 1}`, `Analog pink-noise dithered power rail at radius r=${r}µm. Smoothly scales voltage/frequency by bus pressure to eliminate discrete clock-spike stalls.`);
   });
 
-  // 2. 72-Sector Radial Signal Traces (Horizon -> ALU Band -> Coalescence Cache -> Core)
-  for (let i = 0; i < ARC_BINS; i++) {
-    const a = (i / ARC_BINS) * TWO_PI;
+  // Execution band rails
+  el("circle", { cx: 0, cy: 0, r: R_BAND_MIN, fill: "none", stroke: "#38bdf8", "stroke-width": 1.8, "stroke-dasharray": "10 6" }, gWave);
+  el("circle", { cx: 0, cy: 0, r: R_BAND_MAX, fill: "none", stroke: "#38bdf8", "stroke-width": 1.8, "stroke-dasharray": "10 6" }, gWave);
+  el("circle", { cx: 0, cy: 0, r: R_HORIZON, fill: "none", stroke: "rgba(167,139,250,0.45)", "stroke-width": 2 }, gIO);
+
+  // Flush rings
+  [250, 445, 735].forEach((r, idx) => {
+    const c = el("circle", {
+      cx: 0, cy: 0, r, fill: "none", stroke: "rgba(251,113,133,0.35)",
+      "stroke-width": idx === 1 ? 2.5 : 1.3, "stroke-dasharray": "22 14"
+    }, gPulse);
+    flushRings.push(c);
+  });
+
+  const step = TWO_PI / N_SECTORS;
+  for (let i = 0; i < N_SECTORS; i++) {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = `S${String(i).padStart(2, "0")}`;
+    sectorSelect.appendChild(opt);
+
+    const a = (i / N_SECTORS) * TWO_PI;
     const x1 = Math.cos(a) * R_IO, y1 = Math.sin(a) * R_IO;
     const x2 = Math.cos(a) * R_HORIZON, y2 = Math.sin(a) * R_HORIZON;
     const x3 = Math.cos(a) * R_BAND_MAX, y3 = Math.sin(a) * R_BAND_MAX;
     const x4 = Math.cos(a) * R_BAND_MIN, y4 = Math.sin(a) * R_BAND_MIN;
     const x5 = Math.cos(a) * R_CACHE_OUT, y5 = Math.sin(a) * R_CACHE_OUT;
     const x6 = Math.cos(a) * R_CORE, y6 = Math.sin(a) * R_CORE;
-
-    // Slight helical phase bend across the execution band for impedance matching
-    const aMid = a + (Math.PI / ARC_BINS) * 0.45;
-    const xm = Math.cos(aMid) * ((R_BAND_MIN + R_BAND_MAX) * 0.5);
-    const ym = Math.sin(aMid) * ((R_BAND_MIN + R_BAND_MAX) * 0.5);
-
+    const aMid = a + (Math.PI / N_SECTORS) * 0.45;
+    const xm = Math.cos(aMid) * 505, ym = Math.sin(aMid) * 505;
     const isMajor = i % 6 === 0;
-    const traceColor = isMajor ? "rgba(125,211,252,0.75)" : "rgba(56,189,248,0.34)";
-    const pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} Q ${xm.toFixed(1)} ${ym.toFixed(1)} ${x4.toFixed(1)} ${y4.toFixed(1)} L ${x5.toFixed(1)} ${y5.toFixed(1)} L ${x6.toFixed(1)} ${y6.toFixed(1)}`;
-    const path = el("path", {
-      d: pathD, fill: "none", stroke: traceColor, "stroke-width": isMajor ? 2.4 : 1.1
+
+    const p = el("path", {
+      d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} Q ${xm.toFixed(1)} ${ym.toFixed(1)} ${x4.toFixed(1)} ${y4.toFixed(1)} L ${x5.toFixed(1)} ${y5.toFixed(1)} L ${x6.toFixed(1)} ${y6.toFixed(1)}`,
+      fill: "none", stroke: isMajor ? "rgba(125,211,252,0.68)" : "rgba(56,189,248,0.28)",
+      "stroke-width": isMajor ? 2.2 : 1.0
     }, gTraces);
-    if (isMajor) {
-      bindInspect(path, `Sector S${String(i).padStart(2, "0")} Primary Waveguide`, `Full radial differential trace linking Outer Horizon I/O pad #${i} to Coalescence Bin #${i} and the Central Icosahedral Core.`);
-    }
+    tracePaths.push(p);
 
-    // Via nodes at band transitions
-    el("circle", { cx: x3, cy: y3, r: isMajor ? 3.8 : 2, fill: "#38bdf8" }, gTraces);
-    el("circle", { cx: x4, cy: y4, r: isMajor ? 3.8 : 2, fill: "#7dd3fc" }, gTraces);
-  }
-
-  // 3. 72-Bin Coalescence Cache (Inner L1/L2 Pressure Manifold)
-  const step = TWO_PI / ARC_BINS;
-  for (let i = 0; i < ARC_BINS; i++) {
-    const a0 = i * step + 0.008;
-    const a1 = (i + 1) * step - 0.008;
-    const load = 0.25 + 0.72 * Math.pow(Math.sin(i * 0.43 + 0.8) * 0.5 + 0.5, 2);
-    const rOut = R_CACHE_IN + (R_CACHE_OUT - R_CACHE_IN) * load;
-    const p1x = Math.cos(a0) * R_CACHE_IN, p1y = Math.sin(a0) * R_CACHE_IN;
-    const p2x = Math.cos(a0) * rOut, p2y = Math.sin(a0) * rOut;
-    const p3x = Math.cos(a1) * rOut, p3y = Math.sin(a1) * rOut;
-    const p4x = Math.cos(a1) * R_CACHE_IN, p4y = Math.sin(a1) * R_CACHE_IN;
-    const hot = load > 0.72;
+    // Dynamic Coalescence Cache arc segment (height = V_CACHE)
     const seg = el("path", {
-      d: `M ${p1x.toFixed(1)} ${p1y.toFixed(1)} L ${p2x.toFixed(1)} ${p2y.toFixed(1)} A ${rOut.toFixed(1)} ${rOut.toFixed(1)} 0 0 1 ${p3x.toFixed(1)} ${p3y.toFixed(1)} L ${p4x.toFixed(1)} ${p4y.toFixed(1)} A ${R_CACHE_IN} ${R_CACHE_IN} 0 0 0 ${p1x.toFixed(1)} ${p1y.toFixed(1)} Z`,
-      fill: hot ? "rgba(251,113,133,0.72)" : "rgba(245,158,11,0.52)",
-      stroke: hot ? "#fecdd3" : "#fde68a",
-      "stroke-width": 1
+      d: "", fill: "rgba(245,158,11,0.55)", stroke: "#fde68a", "stroke-width": 1, cursor: "pointer"
     }, gCache);
-    bindInspect(seg, `Coalescence Cache Bin #${i}`, `L1/L2 buffer bin absorbing un-intercepted radial shards. Current simulated pressure: ${Math.round(load * 100)}%. ${hot ? "<strong>Threshold exceeded — queued for Harmonic Pulse Flush.</strong>" : "Nominal operational load."}`);
-  }
+    seg.addEventListener("click", () => selectSector(i));
+    cachePaths.push(seg);
 
-  // 4. Polar Waveguide Execution Band & 6 Mobile Phase-Locked ALU Nodes
-  el("circle", { cx: 0, cy: 0, r: R_BAND_MIN, fill: "none", stroke: "#38bdf8", "stroke-width": 2, "stroke-dasharray": "10 6" }, gWave);
-  el("circle", { cx: 0, cy: 0, r: R_BAND_MAX, fill: "none", stroke: "#38bdf8", "stroke-width": 2, "stroke-dasharray": "10 6" }, gWave);
+    // ALU Gate Indicator Dot in the execution band
+    const dot = el("circle", {
+      cx: Math.cos(a) * 505, cy: Math.sin(a) * 505, r: 5.5,
+      fill: "rgba(52,211,153,0.18)", stroke: "#34d399", "stroke-width": 1.2, cursor: "pointer"
+    }, gWave);
+    dot.addEventListener("click", () => selectSector(i));
+    aluNodes.push(dot);
 
-  // Continuous 3D-inspired waveform ribbon around the execution band
-  let waveD = "";
-  const W_PTS = 360;
-  for (let i = 0; i <= W_PTS; i++) {
-    const a = (i / W_PTS) * TWO_PI;
-    const rad = 505 + Math.sin(a * 12) * 38 + Math.cos(a * 6) * 18;
-    const wx = Math.cos(a) * rad, wy = Math.sin(a) * rad;
-    waveD += (i === 0 ? "M " : "L ") + `${wx.toFixed(1)} ${wy.toFixed(1)} `;
-  }
-  el("path", { d: waveD, fill: "none", stroke: "rgba(186,230,253,0.55)", "stroke-width": 2 }, gWave);
-
-  for (let n = 0; n < 6; n++) {
-    const a = (n / 6) * TWO_PI - Math.PI / 2;
-    const nx = Math.cos(a) * 505, ny = Math.sin(a) * 505;
-    const grp = el("g", { transform: `translate(${nx.toFixed(1)}, ${ny.toFixed(1)})` }, gWave);
-    el("circle", { r: 42, fill: "rgba(12,74,110,0.45)", stroke: "#7dd3fc", "stroke-width": 2, filter: "url(#glow)" }, grp);
-    el("circle", { r: 28, fill: "none", stroke: "#bae6fd", "stroke-width": 1.2, "stroke-dasharray": "5 4" }, grp);
-    el("polygon", { points: "0,-18 18,0 0,18 -18,0", fill: "#e0f2fe", stroke: "#38bdf8", "stroke-width": 2 }, grp);
-    bindInspect(grp, `Phase-Locked ALU Node #${n + 1}`, `Polar-coordinate execution engine orbiting inside r=[${R_BAND_MIN}, ${R_BAND_MAX}]µm. Intercepts and absorbs incoming instruction shards before they hit the Coalescence Cache.`);
-  }
-
-  // 5. Harmonic Pulse Flush Ring (Shockwave Purge Bus)
-  [250, 445, 735].forEach((r, idx) => {
-    const pRing = el("circle", {
-      cx: 0, cy: 0, r, fill: "none",
-      stroke: "rgba(251,113,133,0.42)",
-      "stroke-width": idx === 1 ? 2.5 : 1.3,
-      "stroke-dasharray": "22 14"
-    }, gPulse);
-    bindInspect(pRing, `Harmonic Pulse Flush Bus #${idx + 1}`, `Radial shockwave broadcast rail. Fires when Coalescence Cache pressure > 72%, simultaneously flushing stale bins and executing speculative shard batches.`);
-  });
-
-  // 6. Central Icosahedral Clock / Coherence Core
-  const coreGrp = el("g", {}, gCore);
-  el("circle", { cx: 0, cy: 0, r: R_CORE, fill: "#071426", stroke: "#7dd3fc", "stroke-width": 3, filter: "url(#glow)" }, coreGrp);
-  const hexPts = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TWO_PI - Math.PI / 6;
-    hexPts.push(`${(Math.cos(a) * 120).toFixed(1)},${(Math.sin(a) * 120).toFixed(1)}`);
-  }
-  el("polygon", { points: hexPts.join(" "), fill: "rgba(14,116,144,0.32)", stroke: "#38bdf8", "stroke-width": 2.2 }, coreGrp);
-  // Icosahedral wireframe diagonals
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TWO_PI - Math.PI / 6;
-    const b = ((i + 2) / 6) * TWO_PI - Math.PI / 6;
-    el("line", { x1: Math.cos(a) * 120, y1: Math.sin(a) * 120, x2: 0, y2: 0, stroke: "rgba(186,230,253,0.65)", "stroke-width": 1.3 }, coreGrp);
-    el("line", { x1: Math.cos(a) * 120, y1: Math.sin(a) * 120, x2: Math.cos(b) * 120, y2: Math.sin(b) * 120, stroke: "rgba(125,211,252,0.45)", "stroke-width": 1.2 }, coreGrp);
-  }
-  el("circle", { cx: 0, cy: 0, r: 32, fill: "#bae6fd", stroke: "#0284c7", "stroke-width": 3 }, coreGrp);
-  bindInspect(coreGrp, "Icosahedral Coherence Core (I-CCC)", "Zero-skew central clock and phase-reference anchor. Guarantees equidistant radial signal propagation to all 72 execution sectors simultaneously.");
-
-  // 7. Outer Horizon I/O Pads (72 Shard Ingestion Ports)
-  el("circle", { cx: 0, cy: 0, r: R_HORIZON, fill: "none", stroke: "rgba(167,139,250,0.45)", "stroke-width": 2 }, gIO);
-  for (let i = 0; i < ARC_BINS; i++) {
-    const a = (i / ARC_BINS) * TWO_PI;
-    const px = Math.cos(a) * R_IO, py = Math.sin(a) * R_IO;
+    // Outer Horizon I/O Pad
     const pad = el("rect", {
       x: -7, y: -11, width: 14, height: 22, rx: 3,
-      fill: i % 6 === 0 ? "#a78bfa" : "#1e293b",
-      stroke: "#c4b5fd", "stroke-width": 1.2,
-      transform: `translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${((a * 180) / Math.PI + 90).toFixed(1)})`
+      fill: "#1e293b", stroke: "#c4b5fd", "stroke-width": 1.2, cursor: "pointer",
+      transform: `translate(${x1.toFixed(1)}, ${y1.toFixed(1)}) rotate(${((a * 180) / Math.PI + 90).toFixed(1)})`
     }, gIO);
-    if (i % 6 === 0) {
-      bindInspect(pad, `Horizon I/O Pad H-${String(i).padStart(2, "0")}`, `Asynchronous shard ingestion port feeding Sector S${String(i).padStart(2, "0")}.`);
-    }
+    pad.addEventListener("click", () => selectSector(i));
+    ioPads.push(pad);
   }
 
-  // 8. CAD Labels & Radial Callouts
-  const addText = (x, y, txt, size = 20, color = "#e2eef8", anchor = "middle") => {
-    const t = el("text", {
-      x, y, fill: color, "font-size": size, "font-family": "ui-monospace, monospace",
-      "text-anchor": anchor, "letter-spacing": "1.5"
-    }, gLabels);
+  // Central I-CCC Core
+  el("circle", { cx: 0, cy: 0, r: R_CORE, fill: "#071426", stroke: "#7dd3fc", "stroke-width": 3, filter: "url(#glow)" }, gCore);
+  const hexPts = Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * TWO_PI - Math.PI / 6;
+    return `${(Math.cos(a) * 120).toFixed(1)},${(Math.sin(a) * 120).toFixed(1)}`;
+  }).join(" ");
+  el("polygon", { points: hexPts, fill: "rgba(14,116,144,0.32)", stroke: "#38bdf8", "stroke-width": 2.2 }, gCore);
+  el("circle", { cx: 0, cy: 0, r: 30, fill: "#bae6fd", stroke: "#0284c7", "stroke-width": 3 }, gCore);
+
+  const addText = (x, y, txt, size = 18, color = "#e2eef8") => {
+    const t = el("text", { x, y, fill: color, "font-size": size, "font-family": "ui-monospace, monospace", "text-anchor": "middle", "letter-spacing": "1.4" }, gLabels);
     t.textContent = txt;
   };
-  addText(0, -1045, "ND-72 POLAR-HARMONIC WAVE PROCESSOR • FULL DIE TRACE (SCALE 1:1)", 22, "#bae6fd");
-  addText(0, 7, "I-CCC", 16, "#04070d");
-  addText(0, -245, "72-BIN COALESCENCE CACHE", 16, "#fde68a");
-  addText(0, -565, "WAVEGUIDE EXECUTION BAND (6× ALU NODES)", 17, "#bae6fd");
-  addText(0, -820, "HORIZON SHARD I/O RING (72 PORTS)", 17, "#c4b5fd");
-
-  // Sector index labels every 6 bins
-  for (let i = 0; i < ARC_BINS; i += 6) {
-    const a = (i / ARC_BINS) * TWO_PI;
+  addText(0, -1045, "ND-72 POLAR-HARMONIC WAVE PROCESSOR • 72× LIVE CIRCUIT SIMULATION", 22, "#bae6fd");
+  addText(0, 6, "I-CCC", 15, "#04070d");
+  addText(0, -245, "72× Cbin (470nF) COALESCENCE CACHE", 15, "#fde68a");
+  addText(0, -565, "72× Malu / Ualu PHASE-LOCKED SHUNT BAND", 16, "#34d399");
+  addText(0, -820, "72× VSH (1ms) HORIZON SHARD INJECTORS", 16, "#c4b5fd");
+  for (let i = 0; i < N_SECTORS; i += 6) {
+    const a = (i / N_SECTORS) * TWO_PI;
     addText(Math.cos(a) * 982, Math.sin(a) * 982 + 5, `S${String(i).padStart(2, "0")}`, 14, "#7dd3fc");
   }
+
+  function selectSector(idx) {
+    sim.selected = idx;
+    sectorSelect.value = String(idx);
+    const label = `Sector S${String(idx).padStart(2, "0")}`;
+    document.getElementById("selTitle").textContent = label;
+    document.getElementById("cellModalTitle").textContent = `Unit Cell S${String(idx).padStart(2, "0")} — Live Node Schematic`;
+  }
+  sectorSelect.addEventListener("change", () => selectSector(Number(sectorSelect.value)));
+
+  // =========================================================================
+  // VISUAL SYNC + OSCILLOSCOPE RENDERER
+  // =========================================================================
+  const scopeCanvas = document.getElementById("scopeCanvas");
+  const sCtx = scopeCanvas.getContext("2d");
+
+  function renderFrame() {
+    let anyFlush = false;
+    for (let i = 0; i < N_SECTORS; i++) {
+      const sec = sim.sectors[i];
+      const isSel = i === sim.selected;
+      const load = Math.max(0.05, Math.min(1.0, sec.vCache / 5.0));
+      const a0 = i * step + 0.008;
+      const a1 = (i + 1) * step - 0.008;
+      const rOut = R_CACHE_IN + (R_CACHE_OUT - R_CACHE_IN) * load;
+      const p1x = Math.cos(a0) * R_CACHE_IN, p1y = Math.sin(a0) * R_CACHE_IN;
+      const p2x = Math.cos(a0) * rOut, p2y = Math.sin(a0) * rOut;
+      const p3x = Math.cos(a1) * rOut, p3y = Math.sin(a1) * rOut;
+      const p4x = Math.cos(a1) * R_CACHE_IN, p4y = Math.sin(a1) * R_CACHE_IN;
+      cachePaths[i].setAttribute("d",
+        `M ${p1x.toFixed(1)} ${p1y.toFixed(1)} L ${p2x.toFixed(1)} ${p2y.toFixed(1)} A ${rOut.toFixed(1)} ${rOut.toFixed(1)} 0 0 1 ${p3x.toFixed(1)} ${p3y.toFixed(1)} L ${p4x.toFixed(1)} ${p4y.toFixed(1)} A ${R_CACHE_IN} ${R_CACHE_IN} 0 0 0 ${p1x.toFixed(1)} ${p1y.toFixed(1)} Z`
+      );
+      if (sec.flushing || sec.flash > 0.2) {
+        anyFlush = true;
+        cachePaths[i].setAttribute("fill", "rgba(251,113,133,0.88)");
+        cachePaths[i].setAttribute("stroke", "#fecdd3");
+      } else {
+        cachePaths[i].setAttribute("fill", isSel ? "rgba(56,189,248,0.82)" : `rgba(245,158,11,${(0.32 + load * 0.55).toFixed(2)})`);
+        cachePaths[i].setAttribute("stroke", isSel ? "#ffffff" : "#fde68a");
+      }
+
+      aluNodes[i].setAttribute("fill", sec.vAluGate > 2.5 ? "#34d399" : "rgba(52,211,153,0.14)");
+      aluNodes[i].setAttribute("r", isSel ? "9" : (sec.vAluGate > 2.5 ? "6.8" : "4.5"));
+      ioPads[i].setAttribute("fill", sec.vShard > 2.5 ? "#a78bfa" : "#1e293b");
+      tracePaths[i].setAttribute("stroke",
+        isSel ? "#ffffff" :
+        (sec.flushing ? "rgba(251,113,133,0.85)" : (i % 6 === 0 ? "rgba(125,211,252,0.68)" : "rgba(56,189,248,0.28)"))
+      );
+    }
+
+    flushRings[1].setAttribute("stroke", anyFlush ? "rgba(251,113,133,0.92)" : "rgba(251,113,133,0.28)");
+
+    // Update numeric telemetry for selected sector
+    const sel = sim.sectors[sim.selected];
+    const fmt = v => `${v.toFixed(2)} V`;
+    document.getElementById("valCache").textContent = fmt(sel.vCache);
+    document.getElementById("valShard").textContent = fmt(sel.vShard);
+    document.getElementById("valFlush").textContent = fmt(sel.busFlush);
+    document.getElementById("valAlu").textContent = fmt(sel.vAluGate);
+    document.getElementById("valCmp").textContent = fmt(sel.vCmpP);
+    document.getElementById("valVdd").textContent = fmt(sim.vddRail);
+    document.getElementById("simStats").textContent = `Flushes: ${sim.totalFlushes} • t=${(sim.t * 1000).toFixed(2)}ms`;
+
+    // Update modal live readouts
+    document.getElementById("scVdd").textContent = `${sim.vddRail.toFixed(2)}V`;
+    document.getElementById("scCache").textContent = `${sel.vCache.toFixed(2)}V`;
+    document.getElementById("scAlu").textContent = `${sel.vAluGate.toFixed(2)}V`;
+    document.getElementById("scCmp").textContent = `${sel.vCmpP.toFixed(2)}V`;
+    document.getElementById("scFlush").textContent = `${sel.busFlush.toFixed(2)}V`;
+
+    // Draw 4-channel oscilloscope
+    const w = scopeCanvas.width, h = scopeCanvas.height;
+    sCtx.fillStyle = "#03060b";
+    sCtx.fillRect(0, 0, w, h);
+    sCtx.strokeStyle = "rgba(56,189,248,0.10)";
+    sCtx.lineWidth = 1;
+    for (let y = 1; y < 5; y++) {
+      const py = (y / 5) * h;
+      sCtx.beginPath(); sCtx.moveTo(0, py); sCtx.lineTo(w, py); sCtx.stroke();
+    }
+    // VTH 3.6V reference line
+    const yTh = h - (C.VTH / 5.5) * (h - 10) - 5;
+    sCtx.setLineDash([4, 4]);
+    sCtx.strokeStyle = "rgba(251,113,133,0.45)";
+    sCtx.beginPath(); sCtx.moveTo(0, yTh); sCtx.lineTo(w, yTh); sCtx.stroke();
+    sCtx.setLineDash([]);
+
+    const drawCh = (arr, color, lw = 1.6) => {
+      sCtx.strokeStyle = color;
+      sCtx.lineWidth = lw;
+      sCtx.beginPath();
+      for (let i = 0; i < SCOPE_LEN; i++) {
+        const idx = (scopeBuf.idx + i) % SCOPE_LEN;
+        const x = (i / (SCOPE_LEN - 1)) * w;
+        const y = h - (arr[idx] / 5.5) * (h - 10) - 5;
+        if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+      }
+      sCtx.stroke();
+    };
+    drawCh(scopeBuf.shard, "rgba(125,211,252,0.55)", 1.1);
+    drawCh(scopeBuf.alu, "rgba(52,211,153,0.60)", 1.1);
+    drawCh(scopeBuf.flush, "#fb7185", 1.5);
+    drawCh(scopeBuf.cache, "#f59e0b", 2.0);
+  }
+
+  // Controls
+  const btnPlay = document.getElementById("btnPlay");
+  btnPlay.addEventListener("click", () => {
+    sim.running = !sim.running;
+    btnPlay.textContent = sim.running ? "❚❚ Pause" : "▶ Run";
+    btnPlay.classList.toggle("active", sim.running);
+  });
+  document.getElementById("btnReset").addEventListener("click", () => {
+    sim.t = 0; sim.totalFlushes = 0;
+    sim.sectors.forEach((s, i) => { s.vCache = (i % 7) * 0.2; s.flushing = false; s.flash = 0; s.burstTimer = 0; });
+    scopeBuf.shard.fill(0); scopeBuf.cache.fill(0); scopeBuf.alu.fill(0); scopeBuf.flush.fill(0);
+  });
+  document.getElementById("btnBurst").addEventListener("click", () => {
+    sim.sectors.forEach(s => { s.burstTimer = 0.0028; });
+  });
+  document.getElementById("speedSlider").addEventListener("input", e => {
+    sim.speed = Number(e.target.value);
+  });
+  const circuitModal = document.getElementById("circuitModal");
+  document.getElementById("btnCell").addEventListener("click", () => circuitModal.classList.toggle("open"));
+  document.getElementById("btnCloseCell").addEventListener("click", () => circuitModal.classList.remove("open"));
 
   // Layer toggles
   document.querySelectorAll("input[data-layer]").forEach(cb => {
     cb.addEventListener("change", () => {
-      const target = document.getElementById(cb.dataset.layer);
-      target.style.display = cb.checked ? "inline" : "none";
+      document.getElementById(cb.dataset.layer).style.display = cb.checked ? "inline" : "none";
     });
   });
 
@@ -347,48 +681,50 @@
   const zoomReadout = document.getElementById("zoomReadout");
   let view = { x: -1200, y: -1200, w: 2400, h: 2400 };
   let drag = null;
-
   const applyView = () => {
     svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
     zoomReadout.textContent = `${Math.round((2400 / view.w) * 100)}%`;
   };
-
-  const zoomAt = (factor, clientX, clientY) => {
-    const rect = svg.getBoundingClientRect();
-    const rx = (clientX - rect.left) / rect.width;
-    const ry = (clientY - rect.top) / rect.height;
+  const zoomAt = (factor, cx, cy) => {
+    const r = svg.getBoundingClientRect();
+    const rx = (cx - r.left) / r.width, ry = (cy - r.top) / r.height;
     const nw = Math.max(120, Math.min(4800, view.w * factor));
     const nh = Math.max(120, Math.min(4800, view.h * factor));
-    view.x += (view.w - nw) * rx;
-    view.y += (view.h - nh) * ry;
-    view.w = nw; view.h = nh;
-    applyView();
+    view.x += (view.w - nw) * rx; view.y += (view.h - nh) * ry;
+    view.w = nw; view.h = nh; applyView();
   };
-
-  svg.addEventListener("wheel", e => {
-    e.preventDefault();
-    zoomAt(e.deltaY > 0 ? 1.12 : 0.89, e.clientX, e.clientY);
-  }, { passive: false });
-
+  svg.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.12 : 0.89, e.clientX, e.clientY); }, { passive: false });
   svg.addEventListener("pointerdown", e => {
+    if (e.target.tagName === "path" || e.target.tagName === "circle" || e.target.tagName === "rect") {
+      if (e.target.getAttribute("cursor") === "pointer") return;
+    }
     drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
     svg.setPointerCapture(e.pointerId);
   });
   svg.addEventListener("pointermove", e => {
     if (!drag) return;
-    const rect = svg.getBoundingClientRect();
-    view.x = drag.vx - ((e.clientX - drag.x) / rect.width) * view.w;
-    view.y = drag.vy - ((e.clientY - drag.y) / rect.height) * view.h;
+    const r = svg.getBoundingClientRect();
+    view.x = drag.vx - ((e.clientX - drag.x) / r.width) * view.w;
+    view.y = drag.vy - ((e.clientY - drag.y) / r.height) * view.h;
     applyView();
   });
   svg.addEventListener("pointerup", () => { drag = null; });
   svg.addEventListener("pointercancel", () => { drag = null; });
-
   document.getElementById("btnZoomIn").addEventListener("click", () => zoomAt(0.75, window.innerWidth / 2, window.innerHeight / 2));
   document.getElementById("btnZoomOut").addEventListener("click", () => zoomAt(1.33, window.innerWidth / 2, window.innerHeight / 2));
   document.getElementById("btnFit").addEventListener("click", () => { view = { x: -1200, y: -1200, w: 2400, h: 2400 }; applyView(); });
 
+  // Main Animation Loop
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    if (sim.running) stepCircuit(dt);
+    renderFrame();
+    requestAnimationFrame(loop);
+  }
   applyView();
+  requestAnimationFrame(loop);
 })();
 </script>
 </body>
