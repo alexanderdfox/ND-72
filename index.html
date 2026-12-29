@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Harmonic CPU Suite — TM-72 / ND-72 / TM-ND-144</title>
+<style>
+  :root {
+    --bg: #04070d;
+    --panel: rgba(8, 15, 26, 0.90);
+    --stroke: rgba(125, 211, 252, 0.24);
+    --ink: #e2eef8;
+    --muted: #7c96b0;
+    --cyan: #38bdf8;
+    --ice: #bae6fd;
+    --amber: #f59e0b;
+    --violet: #a78bfa;
+    --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh;
+    background:
+      linear-gradient(rgba(56,189,248,0.04) 1px, transparent 1px) 0 0 / 50px 50px,
+      linear-gradient(90deg, rgba(56,189,248,0.04) 1px, transparent 1px) 0 0 / 50px 50px,
+      radial-gradient(circle at 50% 40%, #0b1626 0%, #04070d 78%);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 960px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  header h1 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ice);
+  }
+  header p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 18px;
+  }
+  a.card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-decoration: none;
+    color: inherit;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 12px;
+    padding: 22px 20px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  }
+  a.card:hover {
+    transform: translateY(-3px);
+    background: rgba(14, 28, 48, 0.94);
+  }
+  a.card.male:hover { border-color: var(--amber); }
+  a.card.female:hover { border-color: var(--violet); }
+  a.card.coupled:hover { border-color: var(--cyan); }
+
+  .tag {
+    display: inline-block;
+    font-family: ui-monospace, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 5px;
+    margin-bottom: 12px;
+    width: fit-content;
+  }
+  .male .tag { color: #fde68a; background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.35); }
+  .female .tag { color: #ddd6fe; background: rgba(167,139,250,0.14); border: 1px solid rgba(167,139,250,0.35); }
+  .coupled .tag { color: var(--ice); background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.35); }
+
+  .icon {
+    width: 100%;
+    height: 76px;
+    margin-bottom: 14px;
+    display: block;
+  }
+  .card h2 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ice);
+  }
+  .card p {
+    margin: 0 0 18px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .cta {
+    font-family: ui-monospace, monospace;
+    font-size: 11.5px;
+    color: var(--cyan);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid rgba(125,211,252,0.14);
+    padding-top: 10px;
+  }
+  .male .cta { color: #fde68a; }
+  .female .cta { color: #c4b5fd; }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>Harmonic CPU Simulator Suite</h1>
+      <p>Select a topology to launch: TM-72 Tetris matrix, ND-72 NullDrift ring, or the coupled TM-ND-144 eye.</p>
+    </header>
+
+    <section class="grid">
+      <a class="card male" href="male.html">
+        <div>
+          <span class="tag">Male • TM-72</span>
+          <svg class="icon" viewBox="0 0 180 76" aria-hidden="true">
+            <rect x="26" y="10" width="128" height="56" rx="6" fill="none" stroke="rgba(245,158,11,0.55)" stroke-width="1.5"/>
+            <g fill="rgba(245,158,11,0.55)" stroke="#fde68a" stroke-width="0.6">
+              <rect x="34" y="42" width="16" height="16" rx="2"/>
+              <rect x="54" y="32" width="16" height="26" rx="2"/>
+              <rect x="74" y="20" width="16" height="38" rx="2"/>
+              <rect x="94" y="36" width="16" height="22" rx="2"/>
+              <rect x="114" y="26" width="16" height="32" rx="2"/>
+              <rect x="134" y="44" width="14" height="14" rx="2"/>
+            </g>
+          </svg>
+          <h2>Tetris Matrix</h2>
+          <p>12×6 rectangular well array (<code>T00–T71</code>) with row-level line-clear flush buses and gravity-lock shunts.</p>
+        </div>
+        <div class="cta"><span>male.html</span><span>→</span></div>
+      </a>
+
+      <a class="card female" href="female.html">
+        <div>
+          <span class="tag">Female • ND-72</span>
+          <svg class="icon" viewBox="0 0 180 76" aria-hidden="true">
+            <circle cx="90" cy="38" r="30" fill="none" stroke="rgba(167,139,250,0.65)" stroke-width="1.8" stroke-dasharray="6 4"/>
+            <circle cx="90" cy="38" r="18" fill="none" stroke="#ddd6fe" stroke-width="1.4"/>
+            <circle cx="90" cy="38" r="6" fill="rgba(167,139,250,0.75)"/>
+          </svg>
+          <h2>NullDrift Ring</h2>
+          <p>72-sector polar wheel (<code>S00–S71</code>) with radial coalescence cache arcs, neighbor coupling, and dithered rail droop.</p>
+        </div>
+        <div class="cta"><span>female.html</span><span>→</span></div>
+      </a>
+
+      <a class="card coupled" href="coupled.html">
+        <div>
+          <span class="tag">Coupled • TM-ND-144</span>
+          <svg class="icon" viewBox="0 0 180 76" aria-hidden="true">
+            <path d="M 22 38 Q 90 -2 158 38 Q 90 78 22 38 Z" fill="rgba(56,189,248,0.10)" stroke="#38bdf8" stroke-width="1.8"/>
+            <circle cx="90" cy="38" r="20" fill="none" stroke="rgba(167,139,250,0.75)" stroke-width="1.6" stroke-dasharray="4 3"/>
+            <rect x="78" y="29" width="24" height="18" rx="3" fill="rgba(245,158,11,0.55)" stroke="#fde68a" stroke-width="1.2"/>
+          </svg>
+          <h2>Coupled Eye</h2>
+          <p>144-cell mated assembly coupling the TM-72 male core directly inside the ND-72 female polar socket ring.</p>
+        </div>
+        <div class="cta"><span>coupled.html</span><span>→</span></div>
+      </a>
+    </section>
+  </main>
+</body>
+</html>
