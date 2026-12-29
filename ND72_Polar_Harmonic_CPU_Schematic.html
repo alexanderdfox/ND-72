@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ND-72 Polar-Harmonic Wave Processor — Full Die Schematic</title>
+<style>
+  :root {
+    --bg: #04070d;
+    --panel: rgba(8, 15, 26, 0.88);
+    --stroke: rgba(125, 211, 252, 0.22);
+    --ink: #e2eef8;
+    --muted: #7c96b0;
+    --cyan: #38bdf8;
+    --ice: #bae6fd;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+    background: radial-gradient(circle at 50% 50%, #0b1626 0%, #04070d 75%);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  #viewport {
+    width: 100vw; height: 100vh; cursor: grab; display: block;
+  }
+  #viewport:active { cursor: grabbing; }
+
+  .hud {
+    position: fixed; z-index: 20;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    backdrop-filter: blur(12px);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .hud-tl { top: 14px; left: 14px; max-width: 320px; }
+  .hud-tl h1 {
+    margin: 0 0 2px; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ice);
+  }
+  .hud-tl .sub { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .hud-bl { bottom: 14px; left: 14px; display: flex; gap: 8px; align-items: center; padding: 8px 10px; }
+  .hud-tr { top: 14px; right: 14px; width: 220px; }
+  .hud-tr h2 {
+    margin: 0 0 8px; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan);
+  }
+  .layer-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 0; font-size: 11px; color: var(--ink); cursor: pointer;
+  }
+  .layer-row input { accent-color: var(--cyan); cursor: pointer; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+  .hud-br { bottom: 14px; right: 14px; width: 260px; font-size: 11px; line-height: 1.45; }
+  .hud-br .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--cyan); margin-bottom: 4px; }
+  .hud-br .detail { color: var(--muted); }
+  .hud-br strong { color: var(--ice); }
+
+  button {
+    background: rgba(14, 28, 48, 0.9);
+    color: var(--ink);
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  button:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.95); }
+  .coords { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 11px; margin-left: 6px; }
+</style>
+</head>
+<body>
+
+<svg id="viewport" xmlns="http://www.w3.org/2000/svg" viewBox="-1200 -1200 2400 2400">
+  <defs>
+    <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+      <path d="M 100 0 L 0 0 0 100" fill="none" stroke="rgba(56,189,248,0.06)" stroke-width="1"/>
+      <path d="M 50 0 L 50 100 M 0 50 L 100 50" fill="none" stroke="rgba(56,189,248,0.03)" stroke-width="0.6"/>
+    </pattern>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="rgba(56,189,248,0.35)"/>
+      <stop offset="60%" stop-color="rgba(14,116,144,0.12)"/>
+      <stop offset="100%" stop-color="rgba(4,7,13,0)"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <g id="scene">
+    <rect x="-2500" y="-2500" width="5000" height="5000" fill="url(#grid)"/>
+    <circle cx="0" cy="0" r="1020" fill="#050a14" stroke="#1e3a5f" stroke-width="6"/>
+    <circle cx="0" cy="0" r="990" fill="none" stroke="rgba(125,211,252,0.18)" stroke-width="1.5" stroke-dasharray="12 8"/>
+    <circle cx="0" cy="0" r="320" fill="url(#coreGlow)"/>
+
+    <!-- Layers populated procedurally for 100% exact CAD polar geometry -->
+    <g id="layer-power"></g>
+    <g id="layer-traces"></g>
+    <g id="layer-cache"></g>
+    <g id="layer-waveguides"></g>
+    <g id="layer-pulse"></g>
+    <g id="layer-core"></g>
+    <g id="layer-io"></g>
+    <g id="layer-labels"></g>
+  </g>
+</svg>
+
+<div class="hud hud-tl">
+  <h1>ND-72 Polar-Harmonic CPU</h1>
+  <div class="sub">
+    72-Sector Concentric Wave-Execution Die • Zero-Skew Radial Topology<br/>
+    Inspired by <strong>NullDrift 1P 3D Vector</strong> gameplay mechanics.
+  </div>
+</div>
+
+<div class="hud hud-tr">
+  <h2>Schematic Layers</h2>
+  <label class="layer-row"><span><span class="swatch" style="background:#38bdf8"></span>72-Sector Signal Traces</span><input type="checkbox" checked data-layer="layer-traces"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#f59e0b"></span>72-Bin Coalescence Cache</span><input type="checkbox" checked data-layer="layer-cache"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#bae6fd"></span>Polar Waveguide & ALU Nodes</span><input type="checkbox" checked data-layer="layer-waveguides"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#fb7185"></span>Harmonic Pulse Flush Ring</span><input type="checkbox" checked data-layer="layer-pulse"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#34d399"></span>Power & Analog Noise Rails</span><input type="checkbox" checked data-layer="layer-power"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#a78bfa"></span>Icosahedral Core & I/O Pads</span><input type="checkbox" checked data-layer="layer-io"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#e2eef8"></span>CAD Labels & Dimensions</span><input type="checkbox" checked data-layer="layer-labels"/></label>
+</div>
+
+<div class="hud hud-bl">
+  <button id="btnZoomIn">+</button>
+  <button id="btnZoomOut">−</button>
+  <button id="btnFit">Fit Die</button>
+  <span class="coords" id="zoomReadout">100%</span>
+</div>
+
+<div class="hud hud-br" id="inspector">
+  <div class="label">Component Inspector</div>
+  <div class="detail">Hover or click any sector, bus, ALU node, or core block. Scroll to zoom, drag to pan across the full 72-sector trace.</div>
+</div>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, parent = null) => {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (parent) parent.appendChild(node);
+    return node;
+  };
+
+  const ARC_BINS = 72;
+  const TWO_PI = Math.PI * 2;
+  const R_CORE = 165;
+  const R_CACHE_IN = 210;
+  const R_CACHE_OUT = 290;
+  const R_BAND_MIN = 380;
+  const R_BAND_MAX = 630;
+  const R_HORIZON = 860;
+  const R_IO = 945;
+
+  const gPower = document.getElementById("layer-power");
+  const gTraces = document.getElementById("layer-traces");
+  const gCache = document.getElementById("layer-cache");
+  const gWave = document.getElementById("layer-waveguides");
+  const gPulse = document.getElementById("layer-pulse");
+  const gCore = document.getElementById("layer-core");
+  const gIO = document.getElementById("layer-io");
+  const gLabels = document.getElementById("layer-labels");
+  const inspector = document.getElementById("inspector");
+
+  const bindInspect = (node, title, desc) => {
+    node.style.cursor = "pointer";
+    node.addEventListener("mouseenter", () => {
+      inspector.innerHTML = `<div class="label">${title}</div><div class="detail">${desc}</div>`;
+    });
+  };
+
+  // 1. Power & Analog Pink-Noise Thermal Dither Rails
+  [190, 330, 505, 680, 790, 905].forEach((r, idx) => {
+    const ring = el("circle", {
+      cx: 0, cy: 0, r, fill: "none",
+      stroke: idx % 2 === 0 ? "rgba(52,211,153,0.32)" : "rgba(52,211,153,0.16)",
+      "stroke-width": idx === 2 ? 3 : 1.5,
+      "stroke-dasharray": idx % 2 === 0 ? "none" : "6 10"
+    }, gPower);
+    bindInspect(ring, `VDD/VSS Concentric Ring #${idx + 1}`, `Analog pink-noise dithered power rail at radius r=${r}µm. Smoothly scales voltage/frequency by bus pressure to eliminate discrete clock-spike stalls.`);
+  });
+
+  // 2. 72-Sector Radial Signal Traces (Horizon -> ALU Band -> Coalescence Cache -> Core)
+  for (let i = 0; i < ARC_BINS; i++) {
+    const a = (i / ARC_BINS) * TWO_PI;
+    const x1 = Math.cos(a) * R_IO, y1 = Math.sin(a) * R_IO;
+    const x2 = Math.cos(a) * R_HORIZON, y2 = Math.sin(a) * R_HORIZON;
+    const x3 = Math.cos(a) * R_BAND_MAX, y3 = Math.sin(a) * R_BAND_MAX;
+    const x4 = Math.cos(a) * R_BAND_MIN, y4 = Math.sin(a) * R_BAND_MIN;
+    const x5 = Math.cos(a) * R_CACHE_OUT, y5 = Math.sin(a) * R_CACHE_OUT;
+    const x6 = Math.cos(a) * R_CORE, y6 = Math.sin(a) * R_CORE;
+
+    // Slight helical phase bend across the execution band for impedance matching
+    const aMid = a + (Math.PI / ARC_BINS) * 0.45;
+    const xm = Math.cos(aMid) * ((R_BAND_MIN + R_BAND_MAX) * 0.5);
+    const ym = Math.sin(aMid) * ((R_BAND_MIN + R_BAND_MAX) * 0.5);
+
+    const isMajor = i % 6 === 0;
+    const traceColor = isMajor ? "rgba(125,211,252,0.75)" : "rgba(56,189,248,0.34)";
+    const pathD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} Q ${xm.toFixed(1)} ${ym.toFixed(1)} ${x4.toFixed(1)} ${y4.toFixed(1)} L ${x5.toFixed(1)} ${y5.toFixed(1)} L ${x6.toFixed(1)} ${y6.toFixed(1)}`;
+    const path = el("path", {
+      d: pathD, fill: "none", stroke: traceColor, "stroke-width": isMajor ? 2.4 : 1.1
+    }, gTraces);
+    if (isMajor) {
+      bindInspect(path, `Sector S${String(i).padStart(2, "0")} Primary Waveguide`, `Full radial differential trace linking Outer Horizon I/O pad #${i} to Coalescence Bin #${i} and the Central Icosahedral Core.`);
+    }
+
+    // Via nodes at band transitions
+    el("circle", { cx: x3, cy: y3, r: isMajor ? 3.8 : 2, fill: "#38bdf8" }, gTraces);
+    el("circle", { cx: x4, cy: y4, r: isMajor ? 3.8 : 2, fill: "#7dd3fc" }, gTraces);
+  }
+
+  // 3. 72-Bin Coalescence Cache (Inner L1/L2 Pressure Manifold)
+  const step = TWO_PI / ARC_BINS;
+  for (let i = 0; i < ARC_BINS; i++) {
+    const a0 = i * step + 0.008;
+    const a1 = (i + 1) * step - 0.008;
+    const load = 0.25 + 0.72 * Math.pow(Math.sin(i * 0.43 + 0.8) * 0.5 + 0.5, 2);
+    const rOut = R_CACHE_IN + (R_CACHE_OUT - R_CACHE_IN) * load;
+    const p1x = Math.cos(a0) * R_CACHE_IN, p1y = Math.sin(a0) * R_CACHE_IN;
+    const p2x = Math.cos(a0) * rOut, p2y = Math.sin(a0) * rOut;
+    const p3x = Math.cos(a1) * rOut, p3y = Math.sin(a1) * rOut;
+    const p4x = Math.cos(a1) * R_CACHE_IN, p4y = Math.sin(a1) * R_CACHE_IN;
+    const hot = load > 0.72;
+    const seg = el("path", {
+      d: `M ${p1x.toFixed(1)} ${p1y.toFixed(1)} L ${p2x.toFixed(1)} ${p2y.toFixed(1)} A ${rOut.toFixed(1)} ${rOut.toFixed(1)} 0 0 1 ${p3x.toFixed(1)} ${p3y.toFixed(1)} L ${p4x.toFixed(1)} ${p4y.toFixed(1)} A ${R_CACHE_IN} ${R_CACHE_IN} 0 0 0 ${p1x.toFixed(1)} ${p1y.toFixed(1)} Z`,
+      fill: hot ? "rgba(251,113,133,0.72)" : "rgba(245,158,11,0.52)",
+      stroke: hot ? "#fecdd3" : "#fde68a",
+      "stroke-width": 1
+    }, gCache);
+    bindInspect(seg, `Coalescence Cache Bin #${i}`, `L1/L2 buffer bin absorbing un-intercepted radial shards. Current simulated pressure: ${Math.round(load * 100)}%. ${hot ? "<strong>Threshold exceeded — queued for Harmonic Pulse Flush.</strong>" : "Nominal operational load."}`);
+  }
+
+  // 4. Polar Waveguide Execution Band & 6 Mobile Phase-Locked ALU Nodes
+  el("circle", { cx: 0, cy: 0, r: R_BAND_MIN, fill: "none", stroke: "#38bdf8", "stroke-width": 2, "stroke-dasharray": "10 6" }, gWave);
+  el("circle", { cx: 0, cy: 0, r: R_BAND_MAX, fill: "none", stroke: "#38bdf8", "stroke-width": 2, "stroke-dasharray": "10 6" }, gWave);
+
+  // Continuous 3D-inspired waveform ribbon around the execution band
+  let waveD = "";
+  const W_PTS = 360;
+  for (let i = 0; i <= W_PTS; i++) {
+    const a = (i / W_PTS) * TWO_PI;
+    const rad = 505 + Math.sin(a * 12) * 38 + Math.cos(a * 6) * 18;
+    const wx = Math.cos(a) * rad, wy = Math.sin(a) * rad;
+    waveD += (i === 0 ? "M " : "L ") + `${wx.toFixed(1)} ${wy.toFixed(1)} `;
+  }
+  el("path", { d: waveD, fill: "none", stroke: "rgba(186,230,253,0.55)", "stroke-width": 2 }, gWave);
+
+  for (let n = 0; n < 6; n++) {
+    const a = (n / 6) * TWO_PI - Math.PI / 2;
+    const nx = Math.cos(a) * 505, ny = Math.sin(a) * 505;
+    const grp = el("g", { transform: `translate(${nx.toFixed(1)}, ${ny.toFixed(1)})` }, gWave);
+    el("circle", { r: 42, fill: "rgba(12,74,110,0.45)", stroke: "#7dd3fc", "stroke-width": 2, filter: "url(#glow)" }, grp);
+    el("circle", { r: 28, fill: "none", stroke: "#bae6fd", "stroke-width": 1.2, "stroke-dasharray": "5 4" }, grp);
+    el("polygon", { points: "0,-18 18,0 0,18 -18,0", fill: "#e0f2fe", stroke: "#38bdf8", "stroke-width": 2 }, grp);
+    bindInspect(grp, `Phase-Locked ALU Node #${n + 1}`, `Polar-coordinate execution engine orbiting inside r=[${R_BAND_MIN}, ${R_BAND_MAX}]µm. Intercepts and absorbs incoming instruction shards before they hit the Coalescence Cache.`);
+  }
+
+  // 5. Harmonic Pulse Flush Ring (Shockwave Purge Bus)
+  [250, 445, 735].forEach((r, idx) => {
+    const pRing = el("circle", {
+      cx: 0, cy: 0, r, fill: "none",
+      stroke: "rgba(251,113,133,0.42)",
+      "stroke-width": idx === 1 ? 2.5 : 1.3,
+      "stroke-dasharray": "22 14"
+    }, gPulse);
+    bindInspect(pRing, `Harmonic Pulse Flush Bus #${idx + 1}`, `Radial shockwave broadcast rail. Fires when Coalescence Cache pressure > 72%, simultaneously flushing stale bins and executing speculative shard batches.`);
+  });
+
+  // 6. Central Icosahedral Clock / Coherence Core
+  const coreGrp = el("g", {}, gCore);
+  el("circle", { cx: 0, cy: 0, r: R_CORE, fill: "#071426", stroke: "#7dd3fc", "stroke-width": 3, filter: "url(#glow)" }, coreGrp);
+  const hexPts = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TWO_PI - Math.PI / 6;
+    hexPts.push(`${(Math.cos(a) * 120).toFixed(1)},${(Math.sin(a) * 120).toFixed(1)}`);
+  }
+  el("polygon", { points: hexPts.join(" "), fill: "rgba(14,116,144,0.32)", stroke: "#38bdf8", "stroke-width": 2.2 }, coreGrp);
+  // Icosahedral wireframe diagonals
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TWO_PI - Math.PI / 6;
+    const b = ((i + 2) / 6) * TWO_PI - Math.PI / 6;
+    el("line", { x1: Math.cos(a) * 120, y1: Math.sin(a) * 120, x2: 0, y2: 0, stroke: "rgba(186,230,253,0.65)", "stroke-width": 1.3 }, coreGrp);
+    el("line", { x1: Math.cos(a) * 120, y1: Math.sin(a) * 120, x2: Math.cos(b) * 120, y2: Math.sin(b) * 120, stroke: "rgba(125,211,252,0.45)", "stroke-width": 1.2 }, coreGrp);
+  }
+  el("circle", { cx: 0, cy: 0, r: 32, fill: "#bae6fd", stroke: "#0284c7", "stroke-width": 3 }, coreGrp);
+  bindInspect(coreGrp, "Icosahedral Coherence Core (I-CCC)", "Zero-skew central clock and phase-reference anchor. Guarantees equidistant radial signal propagation to all 72 execution sectors simultaneously.");
+
+  // 7. Outer Horizon I/O Pads (72 Shard Ingestion Ports)
+  el("circle", { cx: 0, cy: 0, r: R_HORIZON, fill: "none", stroke: "rgba(167,139,250,0.45)", "stroke-width": 2 }, gIO);
+  for (let i = 0; i < ARC_BINS; i++) {
+    const a = (i / ARC_BINS) * TWO_PI;
+    const px = Math.cos(a) * R_IO, py = Math.sin(a) * R_IO;
+    const pad = el("rect", {
+      x: -7, y: -11, width: 14, height: 22, rx: 3,
+      fill: i % 6 === 0 ? "#a78bfa" : "#1e293b",
+      stroke: "#c4b5fd", "stroke-width": 1.2,
+      transform: `translate(${px.toFixed(1)}, ${py.toFixed(1)}) rotate(${((a * 180) / Math.PI + 90).toFixed(1)})`
+    }, gIO);
+    if (i % 6 === 0) {
+      bindInspect(pad, `Horizon I/O Pad H-${String(i).padStart(2, "0")}`, `Asynchronous shard ingestion port feeding Sector S${String(i).padStart(2, "0")}.`);
+    }
+  }
+
+  // 8. CAD Labels & Radial Callouts
+  const addText = (x, y, txt, size = 20, color = "#e2eef8", anchor = "middle") => {
+    const t = el("text", {
+      x, y, fill: color, "font-size": size, "font-family": "ui-monospace, monospace",
+      "text-anchor": anchor, "letter-spacing": "1.5"
+    }, gLabels);
+    t.textContent = txt;
+  };
+  addText(0, -1045, "ND-72 POLAR-HARMONIC WAVE PROCESSOR • FULL DIE TRACE (SCALE 1:1)", 22, "#bae6fd");
+  addText(0, 7, "I-CCC", 16, "#04070d");
+  addText(0, -245, "72-BIN COALESCENCE CACHE", 16, "#fde68a");
+  addText(0, -565, "WAVEGUIDE EXECUTION BAND (6× ALU NODES)", 17, "#bae6fd");
+  addText(0, -820, "HORIZON SHARD I/O RING (72 PORTS)", 17, "#c4b5fd");
+
+  // Sector index labels every 6 bins
+  for (let i = 0; i < ARC_BINS; i += 6) {
+    const a = (i / ARC_BINS) * TWO_PI;
+    addText(Math.cos(a) * 982, Math.sin(a) * 982 + 5, `S${String(i).padStart(2, "0")}`, 14, "#7dd3fc");
+  }
+
+  // Layer toggles
+  document.querySelectorAll("input[data-layer]").forEach(cb => {
+    cb.addEventListener("change", () => {
+      const target = document.getElementById(cb.dataset.layer);
+      target.style.display = cb.checked ? "inline" : "none";
+    });
+  });
+
+  // Pan & Zoom Engine
+  const svg = document.getElementById("viewport");
+  const zoomReadout = document.getElementById("zoomReadout");
+  let view = { x: -1200, y: -1200, w: 2400, h: 2400 };
+  let drag = null;
+
+  const applyView = () => {
+    svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+    zoomReadout.textContent = `${Math.round((2400 / view.w) * 100)}%`;
+  };
+
+  const zoomAt = (factor, clientX, clientY) => {
+    const rect = svg.getBoundingClientRect();
+    const rx = (clientX - rect.left) / rect.width;
+    const ry = (clientY - rect.top) / rect.height;
+    const nw = Math.max(120, Math.min(4800, view.w * factor));
+    const nh = Math.max(120, Math.min(4800, view.h * factor));
+    view.x += (view.w - nw) * rx;
+    view.y += (view.h - nh) * ry;
+    view.w = nw; view.h = nh;
+    applyView();
+  };
+
+  svg.addEventListener("wheel", e => {
+    e.preventDefault();
+    zoomAt(e.deltaY > 0 ? 1.12 : 0.89, e.clientX, e.clientY);
+  }, { passive: false });
+
+  svg.addEventListener("pointerdown", e => {
+    drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const rect = svg.getBoundingClientRect();
+    view.x = drag.vx - ((e.clientX - drag.x) / rect.width) * view.w;
+    view.y = drag.vy - ((e.clientY - drag.y) / rect.height) * view.h;
+    applyView();
+  });
+  svg.addEventListener("pointerup", () => { drag = null; });
+  svg.addEventListener("pointercancel", () => { drag = null; });
+
+  document.getElementById("btnZoomIn").addEventListener("click", () => zoomAt(0.75, window.innerWidth / 2, window.innerHeight / 2));
+  document.getElementById("btnZoomOut").addEventListener("click", () => zoomAt(1.33, window.innerWidth / 2, window.innerHeight / 2));
+  document.getElementById("btnFit").addEventListener("click", () => { view = { x: -1200, y: -1200, w: 2400, h: 2400 }; applyView(); });
+
+  applyView();
+})();
+</script>
+</body>
+</html>
