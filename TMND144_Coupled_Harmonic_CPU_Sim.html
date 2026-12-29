@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>TM-ND-144 Coupled Harmonic CPU — Tetris (Male) × NullDrift (Female)</title>
+<style>
+  :root {
+    --bg: #04070d;
+    --panel: rgba(8, 15, 26, 0.90);
+    --stroke: rgba(125, 211, 252, 0.24);
+    --ink: #e2eef8;
+    --muted: #7c96b0;
+    --cyan: #38bdf8;
+    --ice: #bae6fd;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+    background: radial-gradient(circle at 50% 50%, #0b1626 0%, #04070d 78%);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  #viewport { width: 100vw; height: 100vh; cursor: grab; display: block; }
+  #viewport:active { cursor: grabbing; }
+
+  .hud {
+    position: fixed; z-index: 20;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    backdrop-filter: blur(12px);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 11px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+  }
+  .hud-tl { top: 12px; left: 12px; max-width: 330px; }
+  .hud-tl h1 {
+    margin: 0 0 2px; font-size: 12.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ice);
+  }
+  .hud-tl .sub { font-size: 10.5px; color: var(--muted); line-height: 1.38; }
+
+  .hud-tr { top: 12px; right: 12px; width: 236px; }
+  .hud-tr h2, .hud-br h2 {
+    margin: 0 0 6px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan);
+  }
+  .layer-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 3px 0; font-size: 10.5px; color: var(--ink); cursor: pointer;
+  }
+  .layer-row input { accent-color: var(--cyan); cursor: pointer; }
+  .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+  .hud-bl {
+    bottom: 12px; left: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    padding: 8px 10px; max-width: 560px;
+  }
+  .hud-br { bottom: 12px; right: 12px; width: 368px; }
+  .scope-wrap {
+    background: #03060b; border: 1px solid rgba(56,189,248,0.18); border-radius: 6px;
+    overflow: hidden; margin-top: 6px;
+  }
+  #scopeCanvas { display: block; width: 100%; height: 112px; }
+  .node-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 6px;
+    font-variant-numeric: tabular-nums; font-size: 10px;
+  }
+  .node-chip {
+    background: rgba(14, 28, 48, 0.72); border: 1px solid rgba(125,211,252,0.14);
+    border-radius: 5px; padding: 4px 6px;
+  }
+  .node-chip .k { color: var(--muted); display: block; font-size: 9px; letter-spacing: 0.08em; }
+  .node-chip .v { color: var(--ice); font-weight: 600; font-size: 11px; }
+
+  .sim-bar { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .sim-bar label { color: var(--muted); font-size: 10px; display: inline-flex; align-items: center; gap: 4px; }
+  select, input[type="range"] {
+    background: rgba(14,28,48,0.92); color: var(--ink); border: 1px solid var(--stroke);
+    border-radius: 5px; padding: 3px 5px; font-size: 10.5px;
+  }
+  input[type="range"] { width: 64px; accent-color: var(--cyan); padding: 0; }
+
+  button {
+    background: rgba(14, 28, 48, 0.92); color: var(--ink);
+    border: 1px solid var(--stroke); border-radius: 6px;
+    padding: 4px 9px; font-size: 10.5px; cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  button:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.95); }
+  button.active { border-color: var(--emerald); color: var(--emerald); }
+  button.pulse-btn { border-color: var(--rose); color: #fecdd3; }
+  .coords { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 10.5px; }
+</style>
+</head>
+<body>
+
+<svg id="viewport" xmlns="http://www.w3.org/2000/svg" viewBox="-1350 -1050 2700 2100">
+  <defs>
+    <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+      <path d="M 100 0 L 0 0 0 100" fill="none" stroke="rgba(56,189,248,0.06)" stroke-width="1"/>
+      <path d="M 50 0 L 50 100 M 0 50 L 100 50" fill="none" stroke="rgba(56,189,248,0.03)" stroke-width="0.6"/>
+    </pattern>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="rgba(56,189,248,0.40)"/>
+      <stop offset="60%" stop-color="rgba(167,139,250,0.14)"/>
+      <stop offset="100%" stop-color="rgba(4,7,13,0)"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <g id="scene">
+    <rect x="-3200" y="-2600" width="6400" height="5200" fill="url(#grid)"/>
+    <!-- Female Outer Polar Ring Frame (NullDrift ND-72 Socket) -->
+    <circle cx="0" cy="0" r="985" fill="#050a14" stroke="#1e3a5f" stroke-width="6"/>
+    <circle cx="0" cy="0" r="955" fill="none" stroke="rgba(125,211,252,0.20)" stroke-width="1.5" stroke-dasharray="12 8"/>
+    <circle cx="0" cy="0" r="640" fill="url(#coreGlow)"/>
+
+    <g id="layer-power"></g>
+    <g id="layer-nd-traces"></g>
+    <g id="layer-nd-cache"></g>
+    <g id="layer-nd-alu"></g>
+    <g id="layer-nd-io"></g>
+    <g id="layer-bridges"></g>
+    <g id="layer-tm-frame"></g>
+    <g id="layer-tm-cache"></g>
+    <g id="layer-tm-alu"></g>
+    <g id="layer-tm-pulse"></g>
+    <g id="layer-labels"></g>
+  </g>
+</svg>
+
+<div class="hud hud-tl">
+  <h1>TM-ND-144 Coupled Harmonic CPU</h1>
+  <div class="sub">
+    <strong>Male Plug (Core):</strong> TM-72 Tetris 12×6 Matrix (<code>T00–T71</code>)<br/>
+    <strong>Female Socket (Ring):</strong> ND-72 NullDrift Polar Wheel (<code>S00–S71</code>)<br/>
+    1-to-1 mated lanes • <strong>144×</strong> live analog ODE cells
+  </div>
+</div>
+
+<div class="hud hud-tr">
+  <h2>Mated Layers</h2>
+  <label class="layer-row"><span><span class="swatch" style="background:#f59e0b"></span>TM-72 Male Core (Cbin)</span><input type="checkbox" checked data-layer="layer-tm-cache"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#fb7185"></span>TM-72 Row Flush Buses</span><input type="checkbox" checked data-layer="layer-tm-pulse"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#38bdf8"></span>72× Mating Bridges (T↔S)</span><input type="checkbox" checked data-layer="layer-bridges"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#a78bfa"></span>ND-72 Female Ring (Cbin)</span><input type="checkbox" checked data-layer="layer-nd-cache"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#34d399"></span>ND-72 Traces & ALU</span><input type="checkbox" checked data-layer="layer-nd-alu"/></label>
+  <label class="layer-row"><span><span class="swatch" style="background:#e2eef8"></span>CAD Labels & Indices</span><input type="checkbox" checked data-layer="layer-labels"/></label>
+</div>
+
+<div class="hud hud-bl">
+  <button id="btnPlay" class="active">❚❚ Pause</button>
+  <button id="btnReset">Reset</button>
+  <button id="btnBurstT" class="pulse-btn">TM Drop (Male)</button>
+  <button id="btnBurstS">ND Burst (Female)</button>
+  <label class="coords">Speed <input id="speedSlider" type="range" min="0.1" max="2.5" step="0.1" value="0.6"/></label>
+  <button id="btnZoomIn">+</button>
+  <button id="btnZoomOut">−</button>
+  <button id="btnFit">Fit</button>
+  <span class="coords" id="zoomReadout">100%</span>
+</div>
+
+<div class="hud hud-br">
+  <h2>Coupled Oscilloscope — <span id="selTitle">Pair 00 (T00 ↔ S00)</span></h2>
+  <div class="sim-bar">
+    <label>Pair
+      <select id="pairSelect"></select>
+    </label>
+    <label>Mate <input id="mateSlider" type="range" min="0" max="1" step="0.05" value="0.55"/></label>
+    <label>Droop <input id="droopSlider" type="range" min="0" max="1" step="0.05" value="0.45"/></label>
+    <span class="coords" id="simStats">Sync: 0% • t=0.00ms</span>
+  </div>
+  <div class="scope-wrap">
+    <canvas id="scopeCanvas" width="342" height="112"></canvas>
+  </div>
+  <div class="node-grid">
+    <div class="node-chip"><span class="k" style="color:#f59e0b">T_CACHE (♂)</span><span class="v" id="valTCache">0.00 V</span></div>
+    <div class="node-chip"><span class="k" style="color:#a78bfa">S_CACHE (♀)</span><span class="v" id="valSCache">0.00 V</span></div>
+    <div class="node-chip"><span class="k" style="color:#fb7185">BRIDGE I</span><span class="v" id="valBridge">0.00 mA</span></div>
+    <div class="node-chip"><span class="k" style="color:#38bdf8">COHERENCE</span><span class="v" id="valCoh">0%</span></div>
+    <div class="node-chip"><span class="k" style="color:#34d399">VDD_RAIL</span><span class="v" id="valVdd">5.00 V</span></div>
+    <div class="node-chip"><span class="k" style="color:#bae6fd">TOTAL FLUSH</span><span class="v" id="valFlush">0</span></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, parent = null) => {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (parent) parent.appendChild(node);
+    return node;
+  };
+
+  const N = 72;
+  const TWO_PI = Math.PI * 2;
+  const C = {
+    VREF: 5.0, VTH: 3.6, V25: 2.5, VDD_RAW: 5.0,
+    Rd: 100.0, Cd: 10e-6, Rinj: 300.0, Cbin: 470e-9,
+    Rlk: 22000.0, Ralu: 2000.0, Rdmp: 100.0, Rin: 10000.0, Rhys: 100000.0,
+    Vf_diode: 0.65, f_DITH: 330.0, f_LFO: 100.0, pulsePeriod: 0.001
+  };
+
+  const makeBank = (phaseOffset, dutyShift) =>
+    Array.from({ length: N }, (_, i) => ({
+      id: i,
+      phase: (i / N) * TWO_PI + phaseOffset,
+      dutyOffset: (i * 0.00017 + dutyShift) % C.pulsePeriod,
+      vCache: ((i * 3) % 7) * 0.28,
+      vShard: 0,
+      vAluGate: 0,
+      vCmpP: 0,
+      flushing: false,
+      burstTimer: 0,
+      flash: 0
+    }));
+
+  const sim = {
+    running: true,
+    t: 0,
+    speed: 0.6,
+    vddRail: 5.0,
+    flushDroopV: 0.0,
+    vThEff: 3.6,
+    mateGain: 0.55,
+    droopGain: 0.45,
+    selected: 0,
+    totalFlushes: 0,
+    syncWindow: [],
+    coherencePct: 0,
+    lastBridgeMa: 0,
+    male: makeBank(0.0, 0.0),          // TM-72 Tetris 12×6
+    female: makeBank(Math.PI / 6, 0.00035) // ND-72 NullDrift Polar Ring
+  };
+
+  const SCOPE_LEN = 220;
+  const scopeBuf = {
+    male: new Float32Array(SCOPE_LEN),
+    female: new Float32Array(SCOPE_LEN),
+    mFlush: new Float32Array(SCOPE_LEN),
+    fFlush: new Float32Array(SCOPE_LEN),
+    idx: 0
+  };
+
+  function stepCircuit(dtReal) {
+    const totalSimDt = dtReal * 0.0025 * sim.speed;
+    const subSteps = 16;
+    const dt = totalSimDt / subSteps;
+
+    for (let s = 0; s < subSteps; s++) {
+      sim.t += dt;
+
+      sim.flushDroopV += (0 - sim.flushDroopV) * Math.min(1, dt / 0.0008);
+      sim.vThEff = C.VTH + sim.flushDroopV * (0.65 * sim.droopGain);
+
+      const vDith = 0.26 * Math.sin(TWO_PI * C.f_DITH * sim.t) + 0.12 * Math.sin(TWO_PI * 137 * sim.t + 1.1);
+      const vRaw = C.VDD_RAW + vDith - sim.flushDroopV * (0.85 * sim.droopGain);
+      sim.vddRail += ((vRaw - sim.vddRail) / (C.Rd * C.Cd)) * dt;
+      if (sim.vddRail < 3.0) sim.vddRail = 3.0;
+
+      const prevM = new Float32Array(N);
+      const prevF = new Float32Array(N);
+      const prevMFl = new Uint8Array(N);
+      const prevFFl = new Uint8Array(N);
+      for (let i = 0; i < N; i++) {
+        prevM[i] = sim.male[i].vCache;
+        prevF[i] = sim.female[i].vCache;
+        prevMFl[i] = sim.male[i].flushing ? 1 : 0;
+        prevFFl[i] = sim.female[i].flushing ? 1 : 0;
+      }
+
+      const updateCell = (cell, i, otherV, otherFl, isMale) => {
+        const pPhase = ((sim.t + cell.dutyOffset) % C.pulsePeriod) / C.pulsePeriod;
+        const autoOn = pPhase < (isMale ? 0.36 : 0.34);
+        if (cell.burstTimer > 0) cell.burstTimer = Math.max(0, cell.burstTimer - dt);
+        cell.vShard = (autoOn || cell.burstTimer > 0) ? C.VREF : 0.0;
+
+        let iInj = 0;
+        const vDrop = cell.vShard - C.Vf_diode - cell.vCache;
+        if (vDrop > 0) iInj = vDrop / C.Rinj;
+
+        // Male <-> Female 1-to-1 mating bridge coupling (T[i] -> S[i] and S[i] -> T[i])
+        const iBridge = sim.mateGain * ((otherV - cell.vCache) / 1800.0 + (otherFl ? 0.0024 : 0.0));
+        if (i === sim.selected && isMale) sim.lastBridgeMa = iBridge * 1000;
+
+        const vLfo = 2.5 + 2.5 * Math.sin(TWO_PI * C.f_LFO * sim.t + cell.phase);
+        cell.vAluGate = vLfo > C.V25 ? sim.vddRail : 0.0;
+        const iAlu = cell.vAluGate > 2.5 ? cell.vCache / C.Ralu : 0;
+        const iLeak = cell.vCache / C.Rlk;
+
+        const vOut = cell.flushing ? sim.vddRail : 0.0;
+        cell.vCmpP = (cell.vCache * C.Rhys + vOut * C.Rin) / (C.Rin + C.Rhys);
+        if (!cell.flushing && cell.vCmpP > sim.vThEff) {
+          cell.flushing = true;
+          cell.flash = 1.0;
+          sim.totalFlushes++;
+          sim.syncWindow.push(sim.t);
+          sim.flushDroopV = Math.min(1.5, sim.flushDroopV + 0.055 * sim.droopGain);
+          sim.vddRail = Math.max(3.0, sim.vddRail - 0.02 * sim.droopGain);
+        } else if (cell.flushing && cell.vCache < 0.85) {
+          cell.flushing = false;
+        }
+
+        const iDump = cell.flushing ? cell.vCache / C.Rdmp : 0;
+        const iNet = iInj + iBridge - iLeak - iAlu - iDump;
+        cell.vCache += (iNet / C.Cbin) * dt;
+        if (cell.vCache > sim.vddRail + 0.15) cell.vCache = sim.vddRail + 0.15;
+        if (cell.vCache < 0) cell.vCache = 0;
+        if (cell.flash > 0) cell.flash = Math.max(0, cell.flash - dt * 1600);
+      };
+
+      for (let i = 0; i < N; i++) {
+        updateCell(sim.male[i], i, prevF[i], prevFFl[i], true);
+        updateCell(sim.female[i], i, prevM[i], prevMFl[i], false);
+      }
+
+      const cutoff = sim.t - 0.001;
+      while (sim.syncWindow.length && sim.syncWindow[0] < cutoff) sim.syncWindow.shift();
+      sim.coherencePct = Math.min(100, Math.round((sim.syncWindow.length / (N * 2)) * 100));
+    }
+
+    const selM = sim.male[sim.selected];
+    const selF = sim.female[sim.selected];
+    const k = scopeBuf.idx;
+    scopeBuf.male[k] = selM.vCache;
+    scopeBuf.female[k] = selF.vCache;
+    scopeBuf.mFlush[k] = selM.flushing ? sim.vddRail : 0;
+    scopeBuf.fFlush[k] = selF.flushing ? sim.vddRail : 0;
+    scopeBuf.idx = (k + 1) % SCOPE_LEN;
+  }
+
+  // =========================================================================
+  // SVG GEOMETRY: TM-72 MALE MATRIX INSIDE ND-72 FEMALE POLAR RING
+  // =========================================================================
+  const gPower = document.getElementById("layer-power");
+  const gNdTraces = document.getElementById("layer-nd-traces");
+  const gNdCache = document.getElementById("layer-nd-cache");
+  const gNdAlu = document.getElementById("layer-nd-alu");
+  const gNdIO = document.getElementById("layer-nd-io");
+  const gBridges = document.getElementById("layer-bridges");
+  const gTmFrame = document.getElementById("layer-tm-frame");
+  const gTmCache = document.getElementById("layer-tm-cache");
+  const gTmAlu = document.getElementById("layer-tm-alu");
+  const gTmPulse = document.getElementById("layer-tm-pulse");
+  const gLabels = document.getElementById("layer-labels");
+
+  const R_SOCKET = 615, R_CACHE_IN = 655, R_CACHE_OUT = 745, R_ALU = 825, R_IO = 915;
+  const COLS = 12, ROWS = 6, CELL_W = 58, CELL_H = 66, GAP_X = 6, GAP_Y = 8;
+  const MATRIX_W = COLS * (CELL_W + GAP_X) - GAP_X;
+  const MATRIX_H = ROWS * (CELL_H + GAP_Y) - GAP_Y;
+  const OX = -MATRIX_W / 2, OY = -MATRIX_H / 2 + 12;
+
+  el("circle", { cx: 0, cy: 0, r: R_SOCKET, fill: "none", stroke: "rgba(167,139,250,0.45)", "stroke-width": 2.4, "stroke-dasharray": "10 6" }, gPower);
+  el("circle", { cx: 0, cy: 0, r: R_ALU, fill: "none", stroke: "rgba(52,211,153,0.28)", "stroke-width": 1.6 }, gPower);
+  el("rect", {
+    x: OX - 18, y: OY - 44, width: MATRIX_W + 36, height: MATRIX_H + 62, rx: 14,
+    fill: "rgba(4,10,20,0.92)", stroke: "#f59e0b", "stroke-width": 2.4, filter: "url(#glow)"
+  }, gTmFrame);
+
+  const rowFlushLines = [];
+  for (let r = 0; r < ROWS; r++) {
+    const ry = OY + r * (CELL_H + GAP_Y) + CELL_H / 2;
+    rowFlushLines.push(el("line", {
+      x1: OX - 12, y1: ry, x2: OX + MATRIX_W + 12, y2: ry,
+      stroke: "rgba(251,113,133,0.20)", "stroke-width": 2, "stroke-dasharray": "10 8"
+    }, gTmPulse));
+  }
+
+  const pairSelect = document.getElementById("pairSelect");
+  const ndCachePaths = [], ndAluDots = [], ndIoPads = [], bridges = [];
+  const tmFrames = [], tmBars = [], tmAluDots = [], cellMeta = [];
+  const step = TWO_PI / N;
+
+  for (let i = 0; i < N; i++) {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = `Pair ${String(i).padStart(2, "0")} (T${String(i).padStart(2, "0")}↔S${String(i).padStart(2, "0")})`;
+    pairSelect.appendChild(opt);
+
+    // Female polar coordinates
+    const a = (i / N) * TWO_PI;
+    const sx = Math.cos(a) * R_SOCKET, sy = Math.sin(a) * R_SOCKET;
+    const ix = Math.cos(a) * R_IO, iy = Math.sin(a) * R_IO;
+    el("line", {
+      x1: sx.toFixed(1), y1: sy.toFixed(1), x2: ix.toFixed(1), y2: iy.toFixed(1),
+      stroke: i % 6 === 0 ? "rgba(167,139,250,0.48)" : "rgba(167,139,250,0.18)",
+      "stroke-width": i % 6 === 0 ? 1.8 : 1.0
+    }, gNdTraces);
+
+    const nSeg = el("path", { d: "", fill: "rgba(167,139,250,0.5)", stroke: "#ddd6fe", "stroke-width": 0.8, cursor: "pointer" }, gNdCache);
+    nSeg.addEventListener("click", () => selectPair(i));
+    ndCachePaths.push(nSeg);
+
+    const nAlu = el("circle", { cx: Math.cos(a) * R_ALU, cy: Math.sin(a) * R_ALU, r: 4.5, fill: "rgba(52,211,153,0.2)", stroke: "#34d399", "stroke-width": 1.1, cursor: "pointer" }, gNdAlu);
+    nAlu.addEventListener("click", () => selectPair(i));
+    ndAluDots.push(nAlu);
+
+    const nPad = el("rect", {
+      x: -5, y: -8, width: 10, height: 16, rx: 2, fill: "#1e293b", stroke: "#c4b5fd", "stroke-width": 1,
+      transform: `translate(${ix.toFixed(1)},${iy.toFixed(1)}) rotate(${((a * 180) / Math.PI + 90).toFixed(1)})`
+    }, gNdIO);
+    ndIoPads.push(nPad);
+
+    // Male Tetris matrix coordinates
+    const col = i % COLS;
+    const row = Math.floor(i / COLS);
+    const x0 = OX + col * (CELL_W + GAP_X);
+    const y0 = OY + row * (CELL_H + GAP_Y);
+    const cx = x0 + CELL_W / 2, cy = y0 + CELL_H / 2;
+    cellMeta.push({ x0, y0, cx, cy, row, col });
+
+    const br = el("line", {
+      x1: cx.toFixed(1), y1: cy.toFixed(1), x2: sx.toFixed(1), y2: sy.toFixed(1),
+      stroke: "rgba(56,189,248,0.18)", "stroke-width": 1.0
+    }, gBridges);
+    bridges.push(br);
+
+    const fr = el("rect", {
+      x: x0, y: y0, width: CELL_W, height: CELL_H, rx: 5,
+      fill: "rgba(8,18,32,0.88)", stroke: "rgba(245,158,11,0.38)", "stroke-width": 1.1, cursor: "pointer"
+    }, gTmFrame);
+    fr.addEventListener("click", () => selectPair(i));
+    tmFrames.push(fr);
+
+    const bar = el("rect", {
+      x: x0 + 5, y: y0 + CELL_H - 10, width: CELL_W - 10, height: 6, rx: 2,
+      fill: "rgba(245,158,11,0.7)", stroke: "#fde68a", "stroke-width": 0.7, cursor: "pointer"
+    }, gTmCache);
+    bar.addEventListener("click", () => selectPair(i));
+    tmBars.push(bar);
+
+    const tAlu = el("rect", {
+      x: x0 + CELL_W - 12, y: y0 + 5, width: 7, height: 7, rx: 1.5,
+      fill: "rgba(52,211,153,0.2)", stroke: "#34d399", "stroke-width": 0.8
+    }, gTmAlu);
+    tmAluDots.push(tAlu);
+  }
+
+  const addText = (x, y, txt, size = 18, color = "#e2eef8") => {
+    const t = el("text", { x, y, fill: color, "font-size": size, "font-family": "ui-monospace, monospace", "text-anchor": "middle", "letter-spacing": "1.2" }, gLabels);
+    t.textContent = txt;
+  };
+  addText(0, -1005, "TM-ND-144 COUPLED PROCESSOR • TETRIS MALE (TM-72) × NULLDRIFT FEMALE (ND-72)", 20, "#bae6fd");
+  addText(0, OY - 20, "TM-72 MALE PLUG (12×6 WELLS • T00–T71)", 14, "#fde68a");
+  addText(0, -785, "ND-72 FEMALE SOCKET RING (S00–S71)", 16, "#c4b5fd");
+
+  function selectPair(idx) {
+    sim.selected = idx;
+    pairSelect.value = String(idx);
+    document.getElementById("selTitle").textContent = `Pair ${String(idx).padStart(2, "0")} (T${String(idx).padStart(2, "0")} ↔ S${String(idx).padStart(2, "0")})`;
+  }
+  pairSelect.addEventListener("change", () => selectPair(Number(pairSelect.value)));
+
+  const scopeCanvas = document.getElementById("scopeCanvas");
+  const sCtx = scopeCanvas.getContext("2d");
+
+  function renderFrame() {
+    const rowFlush = new Array(ROWS).fill(false);
+
+    for (let i = 0; i < N; i++) {
+      const m = sim.male[i];
+      const f = sim.female[i];
+      const meta = cellMeta[i];
+      const isSel = i === sim.selected;
+
+      // Male Tetris tile fill
+      const mLoad = Math.max(0.06, Math.min(1, m.vCache / 5.0));
+      const bh = Math.max(6, (CELL_H - 22) * mLoad);
+      tmBars[i].setAttribute("y", (meta.y0 + CELL_H - 5 - bh).toFixed(1));
+      tmBars[i].setAttribute("height", bh.toFixed(1));
+      if (m.flushing || m.flash > 0.2) {
+        rowFlush[meta.row] = true;
+        tmBars[i].setAttribute("fill", "rgba(251,113,133,0.92)");
+      } else {
+        tmBars[i].setAttribute("fill", isSel ? "#38bdf8" : `rgba(245,158,11,${(0.32 + mLoad * 0.6).toFixed(2)})`);
+      }
+      tmFrames[i].setAttribute("stroke", isSel ? "#ffffff" : (m.flushing ? "#fb7185" : "rgba(245,158,11,0.38)"));
+      tmAluDots[i].setAttribute("fill", m.vAluGate > 2.5 ? "#34d399" : "rgba(52,211,153,0.14)");
+
+      // Female NullDrift radial wedge
+      const fLoad = Math.max(0.06, Math.min(1, f.vCache / 5.0));
+      const a0 = i * step + 0.008, a1 = (i + 1) * step - 0.008;
+      const rOut = R_CACHE_IN + (R_CACHE_OUT - R_CACHE_IN) * fLoad;
+      const p1x = Math.cos(a0) * R_CACHE_IN, p1y = Math.sin(a0) * R_CACHE_IN;
+      const p2x = Math.cos(a0) * rOut, p2y = Math.sin(a0) * rOut;
+      const p3x = Math.cos(a1) * rOut, p3y = Math.sin(a1) * rOut;
+      const p4x = Math.cos(a1) * R_CACHE_IN, p4y = Math.sin(a1) * R_CACHE_IN;
+      ndCachePaths[i].setAttribute("d",
+        `M ${p1x.toFixed(1)} ${p1y.toFixed(1)} L ${p2x.toFixed(1)} ${p2y.toFixed(1)} A ${rOut.toFixed(1)} ${rOut.toFixed(1)} 0 0 1 ${p3x.toFixed(1)} ${p3y.toFixed(1)} L ${p4x.toFixed(1)} ${p4y.toFixed(1)} A ${R_CACHE_IN} ${R_CACHE_IN} 0 0 0 ${p1x.toFixed(1)} ${p1y.toFixed(1)} Z`
+      );
+      if (f.flushing || f.flash > 0.2) {
+        ndCachePaths[i].setAttribute("fill", "rgba(251,113,133,0.92)");
+      } else {
+        ndCachePaths[i].setAttribute("fill", isSel ? "#38bdf8" : `rgba(167,139,250,${(0.30 + fLoad * 0.6).toFixed(2)})`);
+      }
+      ndCachePaths[i].setAttribute("stroke", isSel ? "#ffffff" : "#ddd6fe");
+      ndAluDots[i].setAttribute("fill", f.vAluGate > 2.5 ? "#34d399" : "rgba(52,211,153,0.14)");
+      ndIoPads[i].setAttribute("fill", f.vShard > 2.5 ? "#38bdf8" : "#1e293b");
+
+      // Mating bridge glow proportional to voltage difference / flush activity
+      const activeBridge = m.flushing || f.flushing;
+      bridges[i].setAttribute("stroke",
+        isSel ? "#ffffff" : (activeBridge ? "rgba(251,113,133,0.82)" : "rgba(56,189,248,0.14)")
+      );
+      bridges[i].setAttribute("stroke-width", isSel ? "2.6" : (activeBridge ? "1.8" : "0.9"));
+    }
+
+    for (let r = 0; r < ROWS; r++) {
+      rowFlushLines[r].setAttribute("stroke", rowFlush[r] ? "rgba(251,113,133,0.92)" : "rgba(251,113,133,0.18)");
+    }
+
+    const selM = sim.male[sim.selected];
+    const selF = sim.female[sim.selected];
+    document.getElementById("valTCache").textContent = `${selM.vCache.toFixed(2)} V`;
+    document.getElementById("valSCache").textContent = `${selF.vCache.toFixed(2)} V`;
+    document.getElementById("valBridge").textContent = `${sim.lastBridgeMa.toFixed(2)} mA`;
+    document.getElementById("valCoh").textContent = `${sim.coherencePct}%`;
+    document.getElementById("valVdd").textContent = `${sim.vddRail.toFixed(2)} V`;
+    document.getElementById("valFlush").textContent = String(sim.totalFlushes);
+    document.getElementById("simStats").textContent = `Sync: ${sim.coherencePct}% • t=${(sim.t * 1000).toFixed(2)}ms`;
+
+    const w = scopeCanvas.width, h = scopeCanvas.height;
+    sCtx.fillStyle = "#03060b";
+    sCtx.fillRect(0, 0, w, h);
+    sCtx.strokeStyle = "rgba(56,189,248,0.10)";
+    for (let y = 1; y < 5; y++) {
+      const py = (y / 5) * h;
+      sCtx.beginPath(); sCtx.moveTo(0, py); sCtx.lineTo(w, py); sCtx.stroke();
+    }
+    const drawCh = (arr, color, lw = 1.6) => {
+      sCtx.strokeStyle = color; sCtx.lineWidth = lw; sCtx.beginPath();
+      for (let i = 0; i < SCOPE_LEN; i++) {
+        const idx = (scopeBuf.idx + i) % SCOPE_LEN;
+        const x = (i / (SCOPE_LEN - 1)) * w;
+        const y = h - (arr[idx] / 5.5) * (h - 10) - 5;
+        if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+      }
+      sCtx.stroke();
+    };
+    drawCh(scopeBuf.mFlush, "rgba(251,113,133,0.45)", 1.0);
+    drawCh(scopeBuf.fFlush, "rgba(56,189,248,0.45)", 1.0);
+    drawCh(scopeBuf.female, "#a78bfa", 1.8);
+    drawCh(scopeBuf.male, "#f59e0b", 1.9);
+  }
+
+  const btnPlay = document.getElementById("btnPlay");
+  btnPlay.addEventListener("click", () => {
+    sim.running = !sim.running;
+    btnPlay.textContent = sim.running ? "❚❚ Pause" : "▶ Run";
+    btnPlay.classList.toggle("active", sim.running);
+  });
+  document.getElementById("btnReset").addEventListener("click", () => {
+    sim.t = 0; sim.totalFlushes = 0; sim.flushDroopV = 0; sim.syncWindow.length = 0;
+    sim.male = makeBank(0.0, 0.0); sim.female = makeBank(Math.PI / 6, 0.00035);
+    scopeBuf.male.fill(0); scopeBuf.female.fill(0); scopeBuf.mFlush.fill(0); scopeBuf.fFlush.fill(0);
+  });
+  document.getElementById("btnBurstT").addEventListener("click", () => sim.male.forEach(c => { c.burstTimer = 0.0028; }));
+  document.getElementById("btnBurstS").addEventListener("click", () => sim.female.forEach(c => { c.burstTimer = 0.0028; }));
+  document.getElementById("speedSlider").addEventListener("input", e => { sim.speed = Number(e.target.value); });
+  document.getElementById("mateSlider").addEventListener("input", e => { sim.mateGain = Number(e.target.value); });
+  document.getElementById("droopSlider").addEventListener("input", e => { sim.droopGain = Number(e.target.value); });
+
+  document.querySelectorAll("input[data-layer]").forEach(cb => {
+    cb.addEventListener("change", () => {
+      document.getElementById(cb.dataset.layer).style.display = cb.checked ? "inline" : "none";
+    });
+  });
+
+  const svg = document.getElementById("viewport");
+  const zoomReadout = document.getElementById("zoomReadout");
+  let view = { x: -1350, y: -1050, w: 2700, h: 2100 };
+  let drag = null;
+  const applyView = () => {
+    svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+    zoomReadout.textContent = `${Math.round((2700 / view.w) * 100)}%`;
+  };
+  const zoomAt = (factor, cx, cy) => {
+    const r = svg.getBoundingClientRect();
+    const rx = (cx - r.left) / r.width, ry = (cy - r.top) / r.height;
+    const nw = Math.max(200, Math.min(5400, view.w * factor));
+    const nh = Math.max(160, Math.min(4200, view.h * factor));
+    view.x += (view.w - nw) * rx; view.y += (view.h - nh) * ry;
+    view.w = nw; view.h = nh; applyView();
+  };
+  svg.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.12 : 0.89, e.clientX, e.clientY); }, { passive: false });
+  svg.addEventListener("pointerdown", e => {
+    if (e.target.getAttribute && e.target.getAttribute("cursor") === "pointer") return;
+    drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const r = svg.getBoundingClientRect();
+    view.x = drag.vx - ((e.clientX - drag.x) / r.width) * view.w;
+    view.y = drag.vy - ((e.clientY - drag.y) / r.height) * view.h;
+    applyView();
+  });
+  svg.addEventListener("pointerup", () => { drag = null; });
+  svg.addEventListener("pointercancel", () => { drag = null; });
+  document.getElementById("btnZoomIn").addEventListener("click", () => zoomAt(0.75, window.innerWidth / 2, window.innerHeight / 2));
+  document.getElementById("btnZoomOut").addEventListener("click", () => zoomAt(1.33, window.innerWidth / 2, window.innerHeight / 2));
+  document.getElementById("btnFit").addEventListener("click", () => { view = { x: -1350, y: -1050, w: 2700, h: 2100 }; applyView(); });
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    if (sim.running) stepCircuit(dt);
+    renderFrame();
+    requestAnimationFrame(loop);
+  }
+  applyView();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
