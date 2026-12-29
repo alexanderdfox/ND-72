@@ -1,0 +1,33 @@
+{
+  "board": {
+    "active_layer": 0,
+    "active_layer_preset": "",
+    "auto_track_width": true,
+    "hidden_netclasses": [],
+    "hidden_nets": [],
+    "high_contrast_mode": 0,
+    "net_color_mode": 1,
+    "opacity": {
+      "images": 0.6,
+      "pads": 1.0,
+      "shapes": 1.0,
+      "tracks": 1.0,
+      "vias": 1.0,
+      "zones": 0.6
+    },
+    "selection_filter": {},
+    "visible_items": [],
+    "visible_layers": "",
+    "zone_display_mode": 0
+  },
+  "meta": {
+    "filename": "circuit_pcbway_starter.kicad_prl",
+    "version": 3
+  },
+  "project": {
+    "files": []
+  },
+  "schematic": {
+    "selection_filter": {}
+  }
+}

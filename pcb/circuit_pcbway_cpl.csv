@@ -1,0 +1,16 @@
+Designator,Mid X (mm),Mid Y (mm),Layer,Rotation
+Rd,26.00,22.00,Top,0
+Cd,26.00,34.00,Top,90
+Rinj,52.00,18.00,Top,0
+Dinj,63.00,18.00,Top,0
+Dclp,73.00,14.00,Top,270
+Cbin,73.00,32.00,Top,90
+Rlk,83.00,32.00,Top,90
+Ralu,56.00,44.00,Top,90
+Rin,83.00,16.00,Top,0
+Rhys,95.00,12.00,Top,0
+Ufl,94.00,32.00,Top,0
+Rdmp,103.00,32.00,Top,90
+Mfl,103.00,48.00,Top,0
+Ualu,58.00,54.00,Top,0
+Malu,73.00,54.00,Top,0

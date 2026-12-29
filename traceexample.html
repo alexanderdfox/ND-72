@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TM-ND-144 Completed PCB Trace Layout</title>
+<style>
+  :root {
+    --bg: #03070e;
+    --panel: rgba(8, 16, 30, 0.92);
+    --stroke: rgba(125, 211, 252, 0.25);
+    --ink: #e2eef8;
+    --muted: #7e99b3;
+    --amber: #f59e0b;
+    --violet: #a78bfa;
+    --cyan: #38bdf8;
+    --emerald: #34d399;
+    --rose: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 50%, #0a1729 0%, var(--bg) 78%);
+    color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  #pcb { width: 100%; height: 100%; display: block; cursor: grab; }
+  #pcb:active { cursor: grabbing; }
+  .bar {
+    position: fixed; top: 12px; left: 12px; z-index: 10;
+    background: var(--panel); border: 1px solid var(--stroke); border-radius: 8px;
+    padding: 8px 12px; font-size: 11px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    backdrop-filter: blur(10px);
+  }
+  .bar strong { color: #bae6fd; letter-spacing: 0.06em; }
+  .legend { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 4px; }
+  button {
+    background: #0d1d33; color: var(--ink); border: 1px solid var(--stroke);
+    border-radius: 5px; padding: 3px 8px; font: inherit; cursor: pointer;
+  }
+  button:hover { border-color: var(--cyan); }
+  .info {
+    position: fixed; bottom: 12px; left: 12px; z-index: 10;
+    background: var(--panel); border: 1px solid var(--stroke); border-radius: 8px;
+    padding: 7px 11px; font-size: 11px; color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <strong>TM-ND-144 COMPLETED PCB TRACE LAYOUT</strong>
+  <div class="legend">
+    <span><i class="dot" style="background:#f59e0b"></i>TM-72 Male Traces</span>
+    <span><i class="dot" style="background:#a78bfa"></i>ND-72 Female Ring</span>
+    <span><i class="dot" style="background:#38bdf8"></i>72× Mating Bridges</span>
+    <span><i class="dot" style="background:#34d399"></i>ALU / GND Vias</span>
+    <span><i class="dot" style="background:#fb7185"></i>Row Flush Buses</span>
+  </div>
+  <button id="zoomIn">+</button>
+  <button id="zoomOut">-</button>
+  <button id="resetView">Fit</button>
+</div>
+<div class="info" id="hoverInfo">Hover any T[i] ↔ S[i] lane to inspect trace routing • Scroll to zoom • Drag to pan</div>
+
+<svg id="pcb" xmlns="http://www.w3.org/2000/svg" viewBox="-1180 -1140 2360 2280">
+  <defs>
+    <pattern id="pcbGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(56,189,248,0.06)" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="solderMask" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#09182b"/>
+      <stop offset="72%" stop-color="#06101e"/>
+      <stop offset="100%" stop-color="#030812"/>
+    </radialGradient>
+    <filter id="copperGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <g id="boardRoot">
+    <!-- Outer FR-4 Board Outline & Mounting Holes -->
+    <circle cx="0" cy="0" r="1080" fill="url(#solderMask)" stroke="#cbd5e1" stroke-width="6"/>
+    <circle cx="0" cy="0" r="1058" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="14 10" opacity="0.45"/>
+    <circle cx="0" cy="0" r="1030" fill="url(#pcbGrid)" opacity="0.55"/>
+
+    <!-- Outer Ground & VDD Copper Pour Rings -->
+    <circle cx="0" cy="0" r="990" fill="none" stroke="rgba(167,139,250,0.35)" stroke-width="22"/>
+    <circle cx="0" cy="0" r="955" fill="none" stroke="rgba(52,211,153,0.22)" stroke-width="8"/>
+    <circle cx="0" cy="0" r="615" fill="none" stroke="rgba(56,189,248,0.45)" stroke-width="6"/>
+
+    <g id="g-pours"></g>
+    <g id="g-bridges"></g>
+    <g id="g-female-traces"></g>
+    <g id="g-male-traces"></g>
+    <g id="g-flush-buses"></g>
+    <g id="g-vias"></g>
+    <g id="g-silkscreen"></g>
+  </g>
+</svg>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const add = (parent, tag, attrs = {}) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    parent.appendChild(n);
+    return n;
+  };
+
+  const N = 72;
+  const COLS = 12, ROWS = 6;
+  const CELL_W = 56, CELL_H = 62, GAP_X = 8, GAP_Y = 10;
+  const MW = COLS * (CELL_W + GAP_X) - GAP_X;
+  const MH = ROWS * (CELL_H + GAP_Y) - GAP_Y;
+  const OX = -MW / 2, OY = -MH / 2 + 12;
+
+  const R_SOCKET = 615, R_CACHE = 710, R_ALU = 815, R_IO = 925, R_HOLE = 1044;
+
+  const gPours = document.getElementById("g-pours");
+  const gBridges = document.getElementById("g-bridges");
+  const gFemale = document.getElementById("g-female-traces");
+  const gMale = document.getElementById("g-male-traces");
+  const gFlush = document.getElementById("g-flush-buses");
+  const gVias = document.getElementById("g-vias");
+  const gSilk = document.getElementById("g-silkscreen");
+  const info = document.getElementById("hoverInfo");
+
+  // 4 corner/cardinal M3 mounting holes
+  for (let k = 0; k < 4; k++) {
+    const ang = (k * Math.PI) / 2 + Math.PI / 4;
+    const hx = Math.cos(ang) * R_HOLE, hy = Math.sin(ang) * R_HOLE;
+    add(gVias, "circle", { cx: hx, cy: hy, r: 24, fill: "#d97706", stroke: "#fef3c7", "stroke-width": 2 });
+    add(gVias, "circle", { cx: hx, cy: hy, r: 11, fill: "#03070e" });
+  }
+
+  // Male TM-72 solder mask keepout frame
+  add(gPours, "rect", {
+    x: OX - 24, y: OY - 48, width: MW + 48, height: MH + 72, rx: 16,
+    fill: "#071324", stroke: "#f59e0b", "stroke-width": 4
+  });
+
+  // Row flush bus traces across Male matrix
+  for (let r = 0; r < ROWS; r++) {
+    const y = OY + r * (CELL_H + GAP_Y) + CELL_H / 2;
+    add(gFlush, "line", {
+      x1: OX - 18, y1: y, x2: OX + MW + 18, y2: y,
+      stroke: "#fb7185", "stroke-width": 3, opacity: 0.72
+    });
+  }
+
+  // Polar division ticks
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    add(gFemale, "line", {
+      x1: Math.cos(a) * R_SOCKET, y1: Math.sin(a) * R_SOCKET,
+      x2: Math.cos(a) * 985, y2: Math.sin(a) * 985,
+      stroke: i % 6 === 0 ? "rgba(167,139,250,0.65)" : "rgba(167,139,250,0.22)",
+      "stroke-width": i % 6 === 0 ? 2.6 : 1.2
+    });
+  }
+
+  const pairElements = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const col = i % COLS, row = Math.floor(i / COLS);
+    const x0 = OX + col * (CELL_W + GAP_X);
+    const y0 = OY + row * (CELL_H + GAP_Y);
+    const cx = x0 + CELL_W / 2, cy = y0 + CELL_H / 2;
+
+    const sx = Math.cos(a) * R_SOCKET, sy = Math.sin(a) * R_SOCKET;
+    const mx = Math.cos(a) * (R_SOCKET + 36), my = Math.sin(a) * (R_SOCKET + 36);
+    const cxR = Math.cos(a) * R_CACHE, cyR = Math.sin(a) * R_CACHE;
+    const axR = Math.cos(a) * R_ALU, ayR = Math.sin(a) * R_ALU;
+    const ixR = Math.cos(a) * R_IO, iyR = Math.sin(a) * R_IO;
+
+    // 1.8k mating bridge trace with dog-leg elbow
+    const br = add(gBridges, "path", {
+      d: `M ${cx.toFixed(1)} ${cy.toFixed(1)} L ${mx.toFixed(1)} ${my.toFixed(1)} L ${sx.toFixed(1)} ${sy.toFixed(1)}`,
+      fill: "none", stroke: "#38bdf8", "stroke-width": 1.7, opacity: 0.58
+    });
+
+    // Female radial traces & pads
+    const fTrace = add(gFemale, "path", {
+      d: `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${cxR.toFixed(1)} ${cyR.toFixed(1)} L ${axR.toFixed(1)} ${ayR.toFixed(1)} L ${ixR.toFixed(1)} ${iyR.toFixed(1)}`,
+      fill: "none", stroke: "#a78bfa", "stroke-width": 2.1, opacity: 0.85
+    });
+    const padCache = add(gVias, "circle", { cx: cxR, cy: cyR, r: 7, fill: "#1e1b4b", stroke: "#c4b5fd", "stroke-width": 1.6 });
+    const padAlu = add(gVias, "circle", { cx: axR, cy: ayR, r: 6.5, fill: "#064e3b", stroke: "#34d399", "stroke-width": 1.6 });
+    const padIo = add(gVias, "circle", { cx: ixR, cy: iyR, r: 8.5, fill: "#0f172a", stroke: "#38bdf8", "stroke-width": 1.8 });
+    add(gVias, "circle", { cx: ixR, cy: iyR, r: 3, fill: "#bae6fd" });
+
+    // Male Tetris cell copper pad & micro-traces
+    const mBox = add(gMale, "rect", {
+      x: x0, y: y0, width: CELL_W, height: CELL_H, rx: 5,
+      fill: "#111827", stroke: "#f59e0b", "stroke-width": 1.6
+    });
+    add(gMale, "line", { x1: x0 + 7, y1: y0 + 16, x2: x0 + CELL_W - 7, y2: y0 + 16, stroke: "#fbbf24", "stroke-width": 1.5 });
+    add(gMale, "line", { x1: x0 + 14, y1: y0 + 16, x2: x0 + 14, y2: y0 + CELL_H - 9, stroke: "#34d399", "stroke-width": 1.4 });
+    add(gVias, "circle", { cx: cx, cy: cy, r: 4.2, fill: "#f59e0b", stroke: "#fef3c7", "stroke-width": 1 });
+
+    const label = `PAIR ${String(i).padStart(2,"0")} (T${String(i).padStart(2,"0")}↔S${String(i).padStart(2,"0")}) • Row ${row+1}, Col ${col+1} • Bridge 1.8kΩ • Cbin 470nF`;
+    const hitTargets = [br, fTrace, mBox, padCache, padAlu, padIo];
+    hitTargets.forEach(t => {
+      t.style.cursor = "pointer";
+      t.addEventListener("mouseenter", () => {
+        info.textContent = label;
+        br.setAttribute("stroke", "#ffffff"); br.setAttribute("stroke-width", "3.4"); br.setAttribute("opacity", "1");
+        mBox.setAttribute("stroke", "#ffffff"); mBox.setAttribute("stroke-width", "3");
+        fTrace.setAttribute("stroke", "#ffffff"); fTrace.setAttribute("stroke-width", "3.4");
+      });
+      t.addEventListener("mouseleave", () => {
+        info.textContent = "Hover any T[i] ↔ S[i] lane to inspect trace routing • Scroll to zoom • Drag to pan";
+        br.setAttribute("stroke", "#38bdf8"); br.setAttribute("stroke-width", "1.7"); br.setAttribute("opacity", "0.58");
+        mBox.setAttribute("stroke", "#f59e0b"); mBox.setAttribute("stroke-width", "1.6");
+        fTrace.setAttribute("stroke", "#a78bfa"); fTrace.setAttribute("stroke-width", "2.1");
+      });
+    });
+    pairElements.push(i);
+  }
+
+  // Silkscreen legends
+  const txt = (x, y, s, size = 20, fill = "#e2eef8") => {
+    const t = add(gSilk, "text", {
+      x, y, fill, "font-size": size, "text-anchor": "middle", "letter-spacing": "2"
+    });
+    t.textContent = s;
+  };
+  txt(0, -1012, "TM-ND-144 REV 1.0 • 2-LAYER + POUR PCB • 72 MATED PAIRS", 21, "#bae6fd");
+  txt(0, OY - 24, "TM-72 MALE MATRIX (T00–T71)", 15, "#fde68a");
+  txt(0, 868, "ND-72 FEMALE POLAR RING (S00–S71)", 18, "#ddd6fe");
+
+  // Pan & zoom
+  const svg = document.getElementById("pcb");
+  let view = { x: -1180, y: -1140, w: 2360, h: 2280 };
+  let drag = null;
+  const applyView = () => svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+  const zoom = (f, px = 0.5, py = 0.5) => {
+    const nw = Math.max(320, Math.min(4400, view.w * f));
+    const nh = Math.max(308, Math.min(4250, view.h * f));
+    view.x += (view.w - nw) * px;
+    view.y += (view.h - nh) * py;
+    view.w = nw; view.h = nh;
+    applyView();
+  };
+  svg.addEventListener("wheel", e => {
+    e.preventDefault();
+    const r = svg.getBoundingClientRect();
+    zoom(e.deltaY > 0 ? 1.15 : 0.87, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  }, { passive: false });
+  svg.addEventListener("pointerdown", e => {
+    drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const r = svg.getBoundingClientRect();
+    view.x = drag.vx - ((e.clientX - drag.x) / r.width) * view.w;
+    view.y = drag.vy - ((e.clientY - drag.y) / r.height) * view.h;
+    applyView();
+  });
+  svg.addEventListener("pointerup", () => { drag = null; });
+  document.getElementById("zoomIn").onclick = () => zoom(0.75);
+  document.getElementById("zoomOut").onclick = () => zoom(1.33);
+  document.getElementById("resetView").onclick = () => { view = { x: -1180, y: -1140, w: 2360, h: 2280 }; applyView(); };
+})();
+</script>
+</body>
+</html>
