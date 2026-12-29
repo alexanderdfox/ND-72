@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TM-ND-144 Ring Piano — AI Endless Song</title>
+  <style>
+    :root {
+      --bg: #070d18;
+      --panel: #0e182b;
+      --border: #1e2f4d;
+      --text: #e6eefc;
+      --muted: #8fa3c7;
+      --accent: #38bdf8;
+      --amber: #f59e0b;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 18px; }
+    header, .controls, .telemetry { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    button, select { background: #15243f; color: var(--text); border: 1px solid #2b4470; border-radius: 6px; padding: 6px 11px; cursor: pointer; }
+    button:hover { border-color: var(--accent); }
+    label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+    nav a { color: var(--accent); margin-right: 12px; text-decoration: none; font-size: 14px; }
+    .stage { display: grid; place-items: center; }
+    canvas#ringCanvas {
+      width: min(620px, 100%);
+      aspect-ratio: 1 / 1;
+      height: auto;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #050a14;
+      touch-action: none;
+      cursor: pointer;
+    }
+    .scope-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 8px; justify-content: center; }
+    .dot-l { color: var(--amber); }
+    .dot-r { color: var(--violet); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 style="margin:0;font-size:20px;">TM-ND-144 Ring Piano — AI Endless Song</h1>
+    <nav>
+      <a href="./index.html">Index</a>
+      <a href="./male.html">TM-72 Male</a>
+      <a href="./female.html">ND-72 Female</a>
+      <a href="./coupled.html">TM-ND-144 Coupled</a>
+    </nav>
+  </header>
+
+  <section class="panel controls">
+    <button id="audioBtn">Enable Audio</button>
+    <label><input type="checkbox" id="mute" /> Mute</label>
+    <button id="reset">Reset</button>
+    <button id="burstMale">TM Drop (♂)</button>
+    <button id="burstFemale">ND Burst (♀)</button>
+    <button id="midiBtn">Enable MIDI</button>
+    <label><input type="checkbox" id="midiEnable" disabled /> MIDI Out</label>
+    <label>MIDI Port <select id="midiPort"></select></label>
+    <label>Ch
+      <select id="midiChannel">
+        <option value="1" selected>1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+        <option value="6">6</option>
+        <option value="7">7</option>
+        <option value="8">8</option>
+        <option value="9">9</option>
+        <option value="10">10</option>
+        <option value="11">11</option>
+        <option value="12">12</option>
+        <option value="13">13</option>
+        <option value="14">14</option>
+        <option value="15">15</option>
+        <option value="16">16</option>
+      </select>
+    </label>
+    <label>Oct/Semi <input type="range" id="midiTranspose" min="-24" max="24" step="1" value="0" /></label>
+    <label>Scale
+      <select id="scale">
+        <option value="chromatic">Chromatic</option>
+        <option value="major">Major</option>
+        <option value="minor" selected>Natural Minor</option>
+        <option value="dorian">Dorian</option>
+        <option value="pentatonic">Minor Pentatonic</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="aiEnabled" checked /> AI Endless Song</label>
+    <label>AI Style
+      <select id="aiStyle">
+        <option value="counterpoint" selected>Counterpoint</option>
+        <option value="ambient">Ambient Drift</option>
+        <option value="arpeggio">Arpeggio</option>
+        <option value="glitch">Glitch Pulse</option>
+      </select>
+    </label>
+    <label>Density <input type="range" id="aiDensity" min="0.15" max="1" step="0.05" value="0.65" /></label>
+    <label>Temp <input type="range" id="aiTemp" min="0.2" max="1.5" step="0.05" value="0.75" /></label>
+    <label><input type="checkbox" id="autoplayBlink" checked /> Blink Autoplay</label>
+    <label><input type="checkbox" id="simBlink" /> Sim Blink</label>
+    <button id="blinkBtn">Blink (B)</button>
+    <label>Blink Sec <input type="range" id="blinkSec" min="0.15" max="2.0" step="0.05" value="0.65" /></label>
+    <label>Gain <input type="range" id="gain" min="0" max="0.8" step="0.02" value="0.24" /></label>
+    <label>Mate/Couple <input type="range" id="couple" min="0" max="1" step="0.02" value="0.55" /></label>
+    <label>Droop <input type="range" id="droop" min="0" max="1" step="0.02" value="0.45" /></label>
+    <label>Base Hz <input type="range" id="baseHz" min="55" max="440" step="1" value="130.81" /></label>
+  </section>
+
+  <section class="panel telemetry">
+    <span>AI: <strong id="aiStatus">COUNTERPOINT</strong></span>
+    <span>MIDI: <strong id="midiStatus">Off</strong></span>
+    <span>VDD_RAIL: <strong id="vdd">5.00 V</strong></span>
+    <span>Sync (1ms): <strong id="coh">0.0%</strong></span>
+    <span>Flushes: <strong id="flushes">0</strong></span>
+    <span>Blinks: <strong id="blinks">0 (Next: L0)</strong></span>
+    <span>Click ring sectors or press <strong>1–6</strong>, <strong>B</strong> blink</span>
+  </section>
+
+  <section class="panel stage">
+    <canvas id="ringCanvas" width="640" height="640"></canvas>
+    <div class="scope-legend">
+      <span>Outer Ring: 72-Cell Flush Bus</span>
+      <span>Middle Ring: 6-Line Piano Keys</span>
+      <span class="dot-l">● Hub L: TM-72 Male</span>
+      <span class="dot-r">● Hub R: ND-72 Female</span>
+    </div>
+  </section>
+
+  <script type="module">
+    import { HarmonicWebController } from "./harmonic_web.js";
+
+    new HarmonicWebController("coupled", {
+      audioBtn: document.getElementById("audioBtn"),
+      mute: document.getElementById("mute"),
+      reset: document.getElementById("reset"),
+      burstMale: document.getElementById("burstMale"),
+      burstFemale: document.getElementById("burstFemale"),
+      midiBtn: document.getElementById("midiBtn"),
+      midiEnable: document.getElementById("midiEnable"),
+      midiPort: document.getElementById("midiPort"),
+      midiChannel: document.getElementById("midiChannel"),
+      midiTranspose: document.getElementById("midiTranspose"),
+      midiStatus: document.getElementById("midiStatus"),
+      scale: document.getElementById("scale"),
+      aiEnabled: document.getElementById("aiEnabled"),
+      aiStyle: document.getElementById("aiStyle"),
+      aiDensity: document.getElementById("aiDensity"),
+      aiTemp: document.getElementById("aiTemp"),
+      autoplayBlink: document.getElementById("autoplayBlink"),
+      simBlink: document.getElementById("simBlink"),
+      blinkBtn: document.getElementById("blinkBtn"),
+      blinkSec: document.getElementById("blinkSec"),
+      gain: document.getElementById("gain"),
+      couple: document.getElementById("couple"),
+      droop: document.getElementById("droop"),
+      baseHz: document.getElementById("baseHz"),
+      aiStatus: document.getElementById("aiStatus"),
+      vdd: document.getElementById("vdd"),
+      coh: document.getElementById("coh"),
+      flushes: document.getElementById("flushes"),
+      blinks: document.getElementById("blinks"),
+      ringCanvas: document.getElementById("ringCanvas"),
+    });
+  </script>
+</body>
+</html>
