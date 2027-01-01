@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Tetris × TM-ND-144 Dual-NES Coupled Bridge POC</title>
+<style>
+  :root {
+    --bg: #04070d;
+    --panel: rgba(8, 15, 28, 0.92);
+    --panel-2: rgba(12, 22, 38, 0.94);
+    --stroke: rgba(125, 211, 252, 0.22);
+    --ink: #e5f1fb;
+    --muted: #7f99b4;
+    --cyan: #38bdf8;
+    --ice: #bae6fd;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; min-height: 100vh;
+    background: radial-gradient(circle at 50% 20%, #0c1a2e 0%, #04070d 78%);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .app {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Header Bar */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 8px 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .dot {
+    width: 10px; height: 10px; border-radius: 3px;
+    background: linear-gradient(135deg, var(--amber), var(--cyan), var(--violet));
+    box-shadow: 0 0 10px rgba(56,189,248,0.75);
+  }
+  .brand h1 {
+    margin: 0; font-size: 13.5px; letter-spacing: 0.07em;
+    text-transform: uppercase; color: var(--ice);
+  }
+  .brand .sub {
+    font-size: 10px; color: var(--muted); font-family: ui-monospace, monospace;
+  }
+  .status-strip {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 10px;
+    font-family: ui-monospace, monospace;
+    padding: 3px 7px;
+    border-radius: 5px;
+    background: rgba(14, 28, 48, 0.92);
+    border: 1px solid rgba(125,211,252,0.22);
+    color: var(--ice);
+    font-variant-numeric: tabular-nums;
+  }
+  .top-actions {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+
+  button, select {
+    background: rgba(14, 28, 48, 0.94);
+    color: var(--ink);
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 10.5px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  button:hover, select:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.96); }
+  button:active { transform: translateY(1px); }
+  button.primary { border-color: var(--cyan); color: var(--ice); background: rgba(56,189,248,0.16); }
+  button.amber { border-color: var(--amber); color: #fde68a; background: rgba(245,158,11,0.14); }
+  button.violet { border-color: var(--violet); color: #ddd6fe; background: rgba(167,139,250,0.14); }
+  button.rose { border-color: var(--rose); color: #fecdd3; background: rgba(251,113,133,0.14); }
+  button.active { border-color: var(--emerald); color: var(--emerald); background: rgba(52,211,153,0.14); }
+
+  input[type="range"] {
+    width: 90px; accent-color: var(--cyan); cursor: pointer;
+  }
+
+  /* 3-Column Arena */
+  .arena {
+    display: grid;
+    grid-template-columns: 1fr 330px 1fr;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .console-card {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.52);
+  }
+  .console-card.p1 { border-color: rgba(245, 158, 11, 0.38); }
+  .console-card.p2 { border-color: rgba(167, 139, 250, 0.38); }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .card-title {
+    font-size: 11px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+  .p1 .card-title { color: var(--amber); }
+  .p2 .card-title { color: var(--violet); }
+
+  /* Retro CRT Viewport */
+  .crt-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 256 / 240;
+    background: #020408;
+    border: 2px solid #1e3a5f;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: inset 0 0 24px rgba(0,0,0,0.85);
+  }
+  .p1 .crt-frame { border-color: rgba(245,158,11,0.45); }
+  .p2 .crt-frame { border-color: rgba(167,139,250,0.45); }
+
+  .nes-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .scanlines {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.24) 3px,
+      rgba(0,0,0,0.24) 4px
+    );
+  }
+
+  .pad-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+  .pad-btn {
+    padding: 7px 2px;
+    font-size: 10px;
+    font-weight: 600;
+    text-align: center;
+    touch-action: manipulation;
+  }
+  .pad-hint {
+    font-size: 9.5px;
+    color: var(--muted);
+    font-family: ui-monospace, monospace;
+    text-align: center;
+  }
+
+  /* Center TM-ND-144 Mini-Bridge Strip */
+  .bridge-card {
+    background: var(--panel);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    border-radius: 10px;
+    padding: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.52);
+  }
+  .bridge-card h2 {
+    margin: 0;
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    text-align: center;
+  }
+  #bridgeCanvas {
+    width: 100%;
+    height: 146px;
+    display: block;
+    background: #03060c;
+    border: 1px solid rgba(56,189,248,0.2);
+    border-radius: 6px;
+  }
+  #scopeCanvas {
+    width: 100%;
+    height: 112px;
+    display: block;
+    background: #03060c;
+    border: 1px solid rgba(56,189,248,0.2);
+    border-radius: 6px;
+  }
+  .metric-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric {
+    background: rgba(14, 28, 48, 0.8);
+    border: 1px solid rgba(125,211,252,0.14);
+    border-radius: 6px;
+    padding: 4px 6px;
+  }
+  .metric .k { font-size: 8.5px; color: var(--muted); display: block; letter-spacing: 0.08em; }
+  .metric .v { font-size: 11.5px; font-weight: 700; color: var(--ice); font-family: ui-monospace, monospace; }
+
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .inject-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .legend-tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px;
+    font-family: ui-monospace, monospace;
+    font-size: 9.5px;
+    color: var(--ink);
+  }
+  .sw {
+    display: inline-block; width: 8px; height: 8px; border-radius: 2px;
+    margin-right: 3px; vertical-align: middle;
+  }
+  .note {
+    font-size: 9.5px;
+    color: var(--muted);
+    line-height: 1.35;
+    background: rgba(4, 10, 20, 0.65);
+    border: 1px solid rgba(125,211,252,0.12);
+    border-radius: 6px;
+    padding: 6px 7px;
+  }
+
+  @media (max-width: 1120px) {
+    .arena { grid-template-columns: 1fr; }
+    #bridgeCanvas { height: 120px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>Tetris × TM-ND-144 Dual-NES Coupled Bridge POC</h1>
+        <div class="sub">TM-72 Male Core (P1) ↔ 72-Pin Buffered Analog Bridge ↔ ND-72 Female Ring (P2 / AI)</div>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <span class="badge" id="hVdd" style="color:#34d399">VDD 5.00V</span>
+      <span class="badge" id="hCoh" style="color:#38bdf8">COH 0%</span>
+      <span class="badge" id="hFlush" style="color:#fb7185">FL 0</span>
+      <select id="modeSelect" title="Coupling Mode">
+        <option value="chr_safe">CHR Safe</option>
+        <option value="chr_garbage">CHR + Garbage</option>
+        <option value="prg_risky">PRG + CHR (Risky)</option>
+      </select>
+    </div>
+
+    <div class="top-actions">
+      <button id="btnPause" class="primary">❚❚ Pause</button>
+      <button id="btnReset">↻ Reset</button>
+      <button id="btnAudio">🔇 Sound: Off</button>
+    </div>
+  </header>
+
+  <!-- 3-Column Arena -->
+  <main class="arena">
+    <!-- Left: Console A (TM-72 Male Core / P1) -->
+    <section class="console-card p1">
+      <div class="card-head">
+        <span class="card-title">Console A — TM-72 Male Core (P1)</span>
+        <span class="badge" id="p1Badge">SC 0 • LV 1</span>
+      </div>
+      <div class="crt-frame">
+        <canvas id="canvasP1" class="nes-canvas" width="256" height="240"></canvas>
+        <div class="scanlines"></div>
+      </div>
+      <div class="pad-row">
+        <button class="pad-btn" id="p1Left">◄ A</button>
+        <button class="pad-btn" id="p1Rot">↻ W</button>
+        <button class="pad-btn" id="p1Right">► D</button>
+        <button class="pad-btn" id="p1Down">▼ S</button>
+        <button class="pad-btn amber" id="p1Drop">⤓ Spc</button>
+      </div>
+      <div class="pad-hint">P1 Keys: A/D move • W rotate • S soft drop • Space hard drop</div>
+    </section>
+
+    <!-- Center: TM-ND-144 Mini-Bridge Strip -->
+    <section class="bridge-card">
+      <h2>TM-ND-144 72-Lane Bridge (12×6)</h2>
+      <canvas id="bridgeCanvas" width="310" height="146"></canvas>
+
+      <div class="metric-grid">
+        <div class="metric"><span class="k">VDD_RAIL</span><span class="v" id="mVdd" style="color:#34d399">5.00 V</span></div>
+        <div class="metric"><span class="k">BRIDGE I</span><span class="v" id="mBridge" style="color:#f59e0b">0.00 mA</span></div>
+        <div class="metric"><span class="k">COHERENCE</span><span class="v" id="mCoh" style="color:#38bdf8">0%</span></div>
+        <div class="metric"><span class="k">TOTAL FLUSHES</span><span class="v" id="mFlush" style="color:#fb7185">0</span></div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-row">
+          <label for="mateSlider">Mate Gain: <strong id="mateVal" style="color:#bae6fd">0.58</strong></label>
+          <input id="mateSlider" type="range" min="0" max="1" step="0.02" value="0.58" />
+        </div>
+        <div class="ctrl-row">
+          <label for="droopSlider">Rail Droop: <strong id="droopVal" style="color:#bae6fd">0.50</strong></label>
+          <input id="droopSlider" type="range" min="0" max="1" step="0.02" value="0.50" />
+        </div>
+      </div>
+
+      <div class="inject-row">
+        <button id="btnInjTM" class="rose">TM Flush (♂)</button>
+        <button id="btnInjND" class="violet">ND Flush (♀)</button>
+      </div>
+
+      <canvas id="scopeCanvas" width="310" height="112"></canvas>
+      <div class="legend-tags">
+        <span><i class="sw" style="background:#f59e0b"></i>T_CACHE</span>
+        <span><i class="sw" style="background:#a78bfa"></i>S_CACHE</span>
+        <span><i class="sw" style="background:#fb7185"></i>mFlush</span>
+        <span><i class="sw" style="background:#38bdf8"></i>fFlush</span>
+      </div>
+
+      <div class="note">
+        Piece locks &amp; line clears inject <strong>V_SHARD</strong> pulses into <strong>Cbin (470 nF)</strong>.
+        Crossing <strong>VTH (3.6 V)</strong> fires <strong>BUS_FLUSH</strong> across the 12×6 matrix,
+        drooping <strong>VDD_RAIL</strong> and glitching the rival NES.
+      </div>
+    </section>
+
+    <!-- Right: Console B (ND-72 Female Ring / P2) -->
+    <section class="console-card p2">
+      <div class="card-head">
+        <span class="card-title">Console B — ND-72 Female Ring (P2)</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label style="font-size:10px;color:#ddd6fe;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+            <input id="aiToggle" type="checkbox" checked style="accent-color:#a78bfa;cursor:pointer;" /> AI
+          </label>
+          <span class="badge" id="p2Badge">SC 0 • LV 1</span>
+        </div>
+      </div>
+      <div class="crt-frame">
+        <canvas id="canvasP2" class="nes-canvas" width="256" height="240"></canvas>
+        <div class="scanlines"></div>
+      </div>
+      <div class="pad-row">
+        <button class="pad-btn" id="p2Left">◄ ←/J</button>
+        <button class="pad-btn" id="p2Rot">↻ ↑/I</button>
+        <button class="pad-btn" id="p2Right">► →/L</button>
+        <button class="pad-btn" id="p2Down">▼ ↓/K</button>
+        <button class="pad-btn violet" id="p2Drop">⤓ Ent</button>
+      </div>
+      <div class="pad-hint">P2 Keys: ←/→ or J/L move • ↑/I rotate • ↓/K soft • Enter hard</div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. TM-ND-144 ANALOG LIF ODE CONSTANTS (exact spec)
+  // =========================================================================
+  const N = 72;
+  const COLS_MAT = 12, ROWS_MAT = 6;
+  const TWO_PI = Math.PI * 2;
+  const PHYS = {
+    VREF: 5.0, VTH: 3.6, V25: 2.5, VDD_RAW: 5.0,
+    Rd: 100.0, Cd: 10e-6, Rinj: 300.0, Cbin: 470e-9,
+    Rlk: 22000.0, Ralu: 2000.0, Rdmp: 100.0, Rin: 10000.0, Rhys: 100000.0,
+    Vf_diode: 0.65, f_DITH: 330.0, f_LFO: 100.0, pulsePeriod: 0.001
+  };
+
+  const makeBank = (phaseOffset, dutyShift) =>
+    Array.from({ length: N }, (_, i) => ({
+      id: i,
+      phase: (i / N) * TWO_PI + phaseOffset,
+      dutyOffset: (i * 0.00017 + dutyShift) % PHYS.pulsePeriod,
+      vCache: ((i * 3) % 7) * 0.25,
+      vShard: 0,
+      vAluGate: 0,
+      vCmpP: 0,
+      flushing: false,
+      burstTimer: 0,
+      flash: 0
+    }));
+
+  const sim = {
+    t: 0,
+    paused: false,
+    vddRail: 5.0,
+    flushDroopV: 0.0,
+    vThEff: 3.6,
+    mateGain: 0.58,
+    droopGain: 0.50,
+    mode: "chr_safe",
+    selected: 0,
+    totalFlushes: 0,
+    syncWindow: [],
+    coherencePct: 0,
+    lastBridgeMa: 0,
+    mFlushEvents: 0,
+    fFlushEvents: 0,
+    male: makeBank(0.0, 0.0),
+    female: makeBank(Math.PI / 6, 0.00035)
+  };
+
+  const SCOPE_LEN = 220;
+  const scopeBuf = {
+    male: new Float32Array(SCOPE_LEN),
+    female: new Float32Array(SCOPE_LEN),
+    mFlush: new Float32Array(SCOPE_LEN),
+    fFlush: new Float32Array(SCOPE_LEN),
+    idx: 0
+  };
+
+  // =========================================================================
+  // 2. WEB AUDIO CHIPTUNE SYNTH (modulated by 100Hz LFO / 330Hz dither)
+  // =========================================================================
+  let audioCtx = null, oscLead = null, lfoOsc = null, lfoGain = null, masterGain = null;
+  let audioOn = false, noteStep = 0, noteTimer = 0;
+  const MELODY = [329.63, 246.94, 261.63, 293.66, 261.63, 246.94, 220.0, 220.0, 261.63, 329.63, 293.66, 261.63, 246.94, 261.63, 293.66, 329.63, 261.63, 220.0, 220.0, 0];
+
+  function toggleAudio() {
+    if (!audioOn) {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        oscLead = audioCtx.createOscillator();
+        oscLead.type = "square";
+        oscLead.frequency.value = 261.63;
+
+        lfoOsc = audioCtx.createOscillator();
+        lfoOsc.frequency.value = PHYS.f_LFO; // 100 Hz FM subtle modulation
+        lfoGain = audioCtx.createGain();
+        lfoGain.gain.value = 4.0;
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.04;
+
+        lfoOsc.connect(lfoGain);
+        lfoGain.connect(oscLead.frequency);
+        oscLead.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+        oscLead.start();
+        lfoOsc.start();
+        audioOn = true;
+      } catch { audioOn = false; }
+    } else {
+      audioOn = false;
+      try { if (oscLead) oscLead.stop(); if (lfoOsc) lfoOsc.stop(); } catch {}
+      oscLead = null; lfoOsc = null;
+    }
+    const b = document.getElementById("btnAudio");
+    b.textContent = audioOn ? "🔊 Sound: On" : "🔇 Sound: Off";
+    b.classList.toggle("active", audioOn);
+  }
+
+  function playBlip(freq, dur = 0.08) {
+    if (!audioOn || !audioCtx) return;
+    try {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "triangle";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.06, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+
+  // =========================================================================
+  // 3. TETRIS ENGINE (10×20 well, 7 tetrominoes, P1 & P2/AI)
+  // =========================================================================
+  const BW = 10, BH = 20;
+  const SHAPES = [
+    [[1,1,1,1]],                           // I
+    [[1,1],[1,1]],                         // O
+    [[0,1,0],[1,1,1]],                     // T
+    [[1,0,0],[1,1,1]],                     // J
+    [[0,0,1],[1,1,1]],                     // L
+    [[0,1,1],[1,1,0]],                     // S
+    [[1,1,0],[0,1,1]]                      // Z
+  ];
+  const PALETTE_P1 = ["#38bdf8","#f59e0b","#a78bfa","#60a5fa","#fb923c","#34d399","#fb7185","#64748b"];
+  const PALETTE_P2 = ["#22d3ee","#eab308","#c084fc","#38bdf8","#f97316","#4ade80","#f43f5e","#475569"];
+
+  function randPiece() {
+    const id = (Math.random() * SHAPES.length) | 0;
+    const mat = SHAPES[id].map(r => [...r]);
+    return { id, mat, x: ((BW - mat[0].length) / 2) | 0, y: 0 };
+  }
+
+  function makeBoard(name, palette) {
+    return {
+      name, palette,
+      grid: Array.from({ length: BH }, () => new Uint8Array(BW)),
+      cur: randPiece(),
+      next: randPiece(),
+      score: 0, lines: 0, level: 1,
+      heat: 10,
+      dropTimer: 0,
+      gameOver: false,
+      glitchTimer: 0,
+      glitchSeed: 0,
+      brownout: 0,
+      garbageCooldown: 0,
+      aiTimer: 0,
+      aiPlan: null
+    };
+  }
+
+  let b1 = makeBoard("P1", PALETTE_P1);
+  let b2 = makeBoard("P2", PALETTE_P2);
+  let aiEnabled = true;
+
+  function rotateMat(m) {
+    const h = m.length, w = m[0].length;
+    const out = Array.from({ length: w }, () => new Array(h).fill(0));
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[x][h - 1 - y] = m[y][x];
+    return out;
+  }
+
+  function collides(b, mat, px, py) {
+    for (let y = 0; y < mat.length; y++) {
+      for (let x = 0; x < mat[y].length; x++) {
+        if (!mat[y][x]) continue;
+        const nx = px + x, ny = py + y;
+        if (nx < 0 || nx >= BW || ny >= BH) return true;
+        if (ny >= 0 && b.grid[ny][nx]) return true;
+      }
+    }
+    return false;
+  }
+
+  function pumpBank(bank, count, boostV = 0) {
+    const start = (Math.floor(sim.t * 10000) * 7) % N;
+    for (let k = 0; k < Math.min(N, count); k++) {
+      const c = bank[(start + k) % N];
+      c.burstTimer = Math.max(c.burstTimer, 0.0026);
+      if (boostV > 0) c.vCache = Math.min(sim.vddRail, Math.max(c.vCache, boostV));
+    }
+  }
+
+  function pushGarbage(b) {
+    if (b.gameOver) return;
+    b.grid.shift();
+    const hole = (Math.random() * BW) | 0;
+    const row = new Uint8Array(BW);
+    for (let x = 0; x < BW; x++) row[x] = (x === hole) ? 0 : 8; // color 8 = garbage
+    b.grid.push(row);
+    b.garbageCooldown = 2.6;
+  }
+
+  function lockPiece(b, isP1) {
+    const { mat, x: px, y: py, id } = b.cur;
+    for (let y = 0; y < mat.length; y++) {
+      for (let x = 0; x < mat[y].length; x++) {
+        if (mat[y][x] && py + y >= 0 && py + y < BH) b.grid[py + y][px + x] = id + 1;
+      }
+    }
+    let cleared = 0;
+    for (let y = BH - 1; y >= 0; y--) {
+      if (b.grid[y].every(v => v > 0)) {
+        b.grid.splice(y, 1);
+        b.grid.unshift(new Uint8Array(BW));
+        cleared++;
+        y++;
+      }
+    }
+    const bank = isP1 ? sim.male : sim.female;
+    if (cleared > 0) {
+      const pts = [0, 100, 300, 500, 800][cleared] || 800;
+      b.score += pts * b.level;
+      b.lines += cleared;
+      b.level = 1 + Math.floor(b.lines / 10);
+      b.heat = Math.min(100, b.heat + 18 * cleared);
+      pumpBank(bank, 10 + cleared * 12, cleared >= 2 ? 3.85 : 0);
+      playBlip(cleared >= 4 ? 660 : 440 + cleared * 60, 0.14);
+    } else {
+      b.score += 10;
+      b.heat = Math.min(100, b.heat + 6);
+      pumpBank(bank, 6, 0);
+      playBlip(220, 0.05);
+    }
+
+    b.cur = b.next;
+    b.next = randPiece();
+    b.aiPlan = null;
+    if (collides(b, b.cur.mat, b.cur.x, b.cur.y)) b.gameOver = true;
+  }
+
+  function tryMove(b, dx, dy) {
+    if (b.gameOver || b.brownout > 0) return false;
+    if (!collides(b, b.cur.mat, b.cur.x + dx, b.cur.y + dy)) {
+      b.cur.x += dx; b.cur.y += dy; return true;
+    }
+    return false;
+  }
+  function tryRotate(b) {
+    if (b.gameOver || b.brownout > 0) return;
+    const rot = rotateMat(b.cur.mat);
+    if (!collides(b, rot, b.cur.x, b.cur.y)) b.cur.mat = rot;
+    else if (!collides(b, rot, b.cur.x - 1, b.cur.y)) { b.cur.mat = rot; b.cur.x--; }
+    else if (!collides(b, rot, b.cur.x + 1, b.cur.y)) { b.cur.mat = rot; b.cur.x++; }
+  }
+  function hardDrop(b, isP1) {
+    if (b.gameOver || b.brownout > 0) return;
+    while (tryMove(b, 0, 1)) b.score += 1;
+    lockPiece(b, isP1);
+  }
+
+  // Simple heuristic AI for Console B
+  function computeAiPlan(b) {
+    let best = { score: -1e9, rot: 0, x: b.cur.x };
+    let mat = b.cur.mat;
+    for (let r = 0; r < 4; r++) {
+      for (let x = -2; x < BW; x++) {
+        if (collides(b, mat, x, 0)) continue;
+        let y = 0;
+        while (!collides(b, mat, x, y + 1)) y++;
+        const simGrid = b.grid.map(row => row.slice());
+        for (let py = 0; py < mat.length; py++)
+          for (let px = 0; px < mat[py].length; px++)
+            if (mat[py][px] && y + py >= 0 && y + py < BH) simGrid[y + py][x + px] = 1;
+        let lines = 0, holes = 0, aggH = 0;
+        for (let ry = 0; ry < BH; ry++) if (simGrid[ry].every(v => v > 0)) lines++;
+        for (let cx = 0; cx < BW; cx++) {
+          let seen = false;
+          for (let ry = 0; ry < BH; ry++) {
+            if (simGrid[ry][cx]) { if (!seen) { aggH += (BH - ry); seen = true; } }
+            else if (seen) holes++;
+          }
+        }
+        const s = lines * 40 - holes * 7 - aggH * 0.6;
+        if (s > best.score) best = { score: s, rot: r, x };
+      }
+      mat = rotateMat(mat);
+    }
+    return best;
+  }
+
+  function stepAI(b, dt) {
+    if (b.gameOver || b.brownout > 0) return;
+    b.aiTimer -= dt;
+    if (b.aiTimer > 0) return;
+    b.aiTimer = Math.max(0.08, 0.20 - b.level * 0.01);
+    if (!b.aiPlan) b.aiPlan = computeAiPlan(b);
+    if (b.aiPlan.rot > 0) { tryRotate(b); b.aiPlan.rot--; }
+    else if (b.cur.x < b.aiPlan.x) tryMove(b, 1, 0);
+    else if (b.cur.x > b.aiPlan.x) tryMove(b, -1, 0);
+    else hardDrop(b, false);
+  }
+
+  function stepBoard(b, dt, isP1) {
+    if (b.glitchTimer > 0) b.glitchTimer = Math.max(0, b.glitchTimer - dt);
+    if (b.brownout > 0) b.brownout = Math.max(0, b.brownout - dt);
+    if (b.garbageCooldown > 0) b.garbageCooldown = Math.max(0, b.garbageCooldown - dt);
+    b.heat = Math.max(8, b.heat - dt * 11);
+    if (b.gameOver || b.brownout > 0) return;
+
+    const dropInterval = Math.max(0.11, 0.72 - (b.level - 1) * 0.055);
+    b.dropTimer += dt;
+    if (b.dropTimer >= dropInterval) {
+      b.dropTimer = 0;
+      if (!tryMove(b, 0, 1)) lockPiece(b, isP1);
+    }
+  }
+
+  function resetAll() {
+    b1 = makeBoard("P1", PALETTE_P1);
+    b2 = makeBoard("P2", PALETTE_P2);
+    sim.totalFlushes = 0;
+    sim.flushDroopV = 0;
+    sim.vddRail = 5.0;
+    sim.syncWindow.length = 0;
+    sim.male = makeBank(0.0, 0.0);
+    sim.female = makeBank(Math.PI / 6, 0.00035);
+    scopeBuf.male.fill(0); scopeBuf.female.fill(0);
+    scopeBuf.mFlush.fill(0); scopeBuf.fFlush.fill(0);
+  }
+
+  // =========================================================================
+  // 4. ANALOG LIF ODE PHYSICS STEP
+  // =========================================================================
+  function stepAnalog(dtReal) {
+    const totalSimDt = dtReal * 0.0020;
+    const subSteps = 12;
+    const dt = totalSimDt / subSteps;
+    sim.mFlushEvents = 0;
+    sim.fFlushEvents = 0;
+
+    for (let s = 0; s < subSteps; s++) {
+      sim.t += dt;
+      sim.flushDroopV += (0 - sim.flushDroopV) * Math.min(1, dt / 0.0008);
+      sim.vThEff = PHYS.VTH + sim.flushDroopV * (0.65 * sim.droopGain);
+
+      const vDith = 0.24 * Math.sin(TWO_PI * PHYS.f_DITH * sim.t) + 0.10 * Math.sin(TWO_PI * 137 * sim.t + 1.1);
+      const vRaw = PHYS.VDD_RAW + vDith - sim.flushDroopV * (0.95 * sim.droopGain);
+      sim.vddRail += ((vRaw - sim.vddRail) / (PHYS.Rd * PHYS.Cd)) * dt;
+      if (sim.vddRail < 3.0) sim.vddRail = 3.0;
+
+      const prevM = new Float32Array(N), prevF = new Float32Array(N);
+      const prevMFl = new Uint8Array(N), prevFFl = new Uint8Array(N);
+      for (let i = 0; i < N; i++) {
+        prevM[i] = sim.male[i].vCache; prevF[i] = sim.female[i].vCache;
+        prevMFl[i] = sim.male[i].flushing ? 1 : 0; prevFFl[i] = sim.female[i].flushing ? 1 : 0;
+      }
+
+      const upd = (cell, i, oV, oFl, isMale) => {
+        const pPhase = ((sim.t + cell.dutyOffset) % PHYS.pulsePeriod) / PHYS.pulsePeriod;
+        if (cell.burstTimer > 0) cell.burstTimer = Math.max(0, cell.burstTimer - dt);
+        cell.vShard = (pPhase < 0.28 || cell.burstTimer > 0) ? PHYS.VREF : 0.0;
+
+        let iInj = 0;
+        const vDrop = cell.vShard - PHYS.Vf_diode - cell.vCache;
+        if (vDrop > 0) iInj = vDrop / PHYS.Rinj;
+
+        const iBridge = sim.mateGain * ((oV - cell.vCache) / 1800.0 + (oFl ? 0.0024 : 0.0));
+        if (i === sim.selected && isMale) sim.lastBridgeMa = iBridge * 1000;
+
+        const vLfo = 2.5 + 2.5 * Math.sin(TWO_PI * PHYS.f_LFO * sim.t + cell.phase);
+        cell.vAluGate = vLfo > PHYS.V25 ? sim.vddRail : 0.0;
+        const iAlu = cell.vAluGate > 2.5 ? cell.vCache / PHYS.Ralu : 0;
+        const iLeak = cell.vCache / PHYS.Rlk;
+
+        const vOut = cell.flushing ? sim.vddRail : 0.0;
+        cell.vCmpP = (cell.vCache * PHYS.Rhys + vOut * PHYS.Rin) / (PHYS.Rin + PHYS.Rhys);
+        if (!cell.flushing && cell.vCmpP > sim.vThEff) {
+          cell.flushing = true; cell.flash = 1.0; sim.totalFlushes++;
+          if (isMale) sim.mFlushEvents++; else sim.fFlushEvents++;
+          sim.syncWindow.push(sim.t);
+          sim.flushDroopV = Math.min(1.6, sim.flushDroopV + 0.058 * sim.droopGain);
+          sim.vddRail = Math.max(3.0, sim.vddRail - 0.022 * sim.droopGain);
+        } else if (cell.flushing && cell.vCache < 0.85) {
+          cell.flushing = false;
+        }
+        const iDump = cell.flushing ? cell.vCache / PHYS.Rdmp : 0;
+        cell.vCache += ((iInj + iBridge - iLeak - iAlu - iDump) / PHYS.Cbin) * dt;
+        if (cell.vCache > sim.vddRail + 0.15) cell.vCache = sim.vddRail + 0.15;
+        if (cell.vCache < 0) cell.vCache = 0;
+        if (cell.flash > 0) cell.flash = Math.max(0, cell.flash - dt * 1600);
+      };
+
+      for (let i = 0; i < N; i++) {
+        upd(sim.male[i], i, prevF[i], prevFFl[i], true);
+        upd(sim.female[i], i, prevM[i], prevMFl[i], false);
+      }
+      const cutoff = sim.t - 0.001;
+      while (sim.syncWindow.length && sim.syncWindow[0] < cutoff) sim.syncWindow.shift();
+      sim.coherencePct = Math.min(100, Math.round((sim.syncWindow.length / (N * 2)) * 100));
+    }
+
+    // Coupling effects on rival NES consoles
+    if (sim.mFlushEvents > 0 && sim.mateGain > 0.05) {
+      b2.glitchTimer = Math.min(0.45, b2.glitchTimer + 0.11 * sim.mateGain);
+      b2.glitchSeed = (b2.glitchSeed + 13) % 997;
+      if (sim.mode === "chr_garbage" && sim.coherencePct >= 52 && b2.garbageCooldown <= 0) {
+        pushGarbage(b2);
+      }
+    }
+    if (sim.fFlushEvents > 0 && sim.mateGain > 0.05) {
+      b1.glitchTimer = Math.min(0.45, b1.glitchTimer + 0.11 * sim.mateGain);
+      b1.glitchSeed = (b1.glitchSeed + 17) % 997;
+      if (sim.mode === "chr_garbage" && sim.coherencePct >= 52 && b1.garbageCooldown <= 0) {
+        pushGarbage(b1);
+      }
+    }
+    if (sim.mode === "prg_risky" && sim.vddRail < 3.85) {
+      if (b1.brownout <= 0 && b2.brownout <= 0) {
+        if (Math.random() > 0.5) b1.brownout = 0.25; else b2.brownout = 0.25;
+      }
+    }
+
+    // Chiptune melody tick modulated by 330Hz dither
+    if (audioOn && oscLead) {
+      noteTimer += dtReal;
+      if (noteTimer >= 0.19) {
+        noteTimer = 0;
+        const baseF = MELODY[noteStep % MELODY.length];
+        noteStep++;
+        const droopDetune = (5.0 - sim.vddRail) * 14;
+        if (baseF > 0) {
+          oscLead.frequency.setTargetAtTime(Math.max(80, baseF - droopDetune), audioCtx.currentTime, 0.015);
+          masterGain.gain.setTargetAtTime(0.038, audioCtx.currentTime, 0.015);
+        } else {
+          masterGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.02);
+        }
+      }
+    }
+
+    // Scope record
+    const k = scopeBuf.idx;
+    scopeBuf.male[k] = sim.male[sim.selected].vCache;
+    scopeBuf.female[k] = sim.female[sim.selected].vCache;
+    scopeBuf.mFlush[k] = sim.male[sim.selected].flushing ? sim.vddRail : 0;
+    scopeBuf.fFlush[k] = sim.female[sim.selected].flushing ? sim.vddRail : 0;
+    scopeBuf.idx = (k + 1) % SCOPE_LEN;
+  }
+
+  // =========================================================================
+  // 5. PIXEL-ART NES CRT RENDERER (256×240)
+  // =========================================================================
+  const ctxP1 = document.getElementById("canvasP1").getContext("2d");
+  const ctxP2 = document.getElementById("canvasP2").getContext("2d");
+  ctxP1.imageSmoothingEnabled = false;
+  ctxP2.imageSmoothingEnabled = false;
+
+  function drawNESBoard(ctx, b, isP1) {
+    const W = 256, H = 240;
+    const gl = b.glitchTimer > 0 && sim.mateGain > 0.05;
+
+    ctx.fillStyle = isP1 ? "#07101f" : "#0e0a22";
+    ctx.fillRect(0, 0, W, H);
+
+    // Well border (10x20 at 10px per cell = 100x200)
+    const wx = 18, wy = 20, cell = 10;
+    ctx.fillStyle = "#03060c";
+    ctx.fillRect(wx, wy, BW * cell, BH * cell);
+    ctx.strokeStyle = isP1 ? "#f59e0b" : "#a78bfa";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(wx - 1, wy - 1, BW * cell + 2, BH * cell + 2);
+
+    // Subtle well grid
+    ctx.strokeStyle = "rgba(125,211,252,0.08)";
+    ctx.lineWidth = 1;
+    for (let x = 1; x < BW; x++) {
+      ctx.beginPath(); ctx.moveTo(wx + x * cell, wy); ctx.lineTo(wx + x * cell, wy + BH * cell); ctx.stroke();
+    }
+    for (let y = 1; y < BH; y++) {
+      ctx.beginPath(); ctx.moveTo(wx, wy + y * cell); ctx.lineTo(wx + BW * cell, wy + y * cell); ctx.stroke();
+    }
+
+    const drawCell = (gx, gy, colIdx) => {
+      const px = wx + gx * cell, py = wy + gy * cell;
+      ctx.fillStyle = b.palette[colIdx % b.palette.length];
+      ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+      ctx.fillStyle = "rgba(255,255,255,0.32)";
+      ctx.fillRect(px + 1, py + 1, cell - 2, 2);
+      ctx.fillRect(px + 1, py + 1, 2, cell - 2);
+    };
+
+    // Locked blocks
+    for (let y = 0; y < BH; y++) {
+      for (let x = 0; x < BW; x++) {
+        const v = b.grid[y][x];
+        if (v) drawCell(x, y, v - 1);
+      }
+    }
+
+    // Current piece
+    if (!b.gameOver) {
+      const { mat, x: px, y: py, id } = b.cur;
+      for (let y = 0; y < mat.length; y++)
+        for (let x = 0; x < mat[y].length; x++)
+          if (mat[y][x] && py + y >= 0) drawCell(px + x, py + y, id);
+    }
+
+    // Side HUD panel
+    const hx = 132;
+    ctx.fillStyle = "#081224";
+    ctx.fillRect(hx, 20, 112, 200);
+    ctx.strokeStyle = "rgba(56,189,248,0.3)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(hx, 20, 112, 200);
+
+    ctx.font = "bold 9px monospace";
+    ctx.fillStyle = "#bae6fd";
+    ctx.fillText("NEXT", hx + 10, 35);
+    const nMat = b.next.mat;
+    for (let y = 0; y < nMat.length; y++) {
+      for (let x = 0; x < nMat[y].length; x++) {
+        if (nMat[y][x]) {
+          ctx.fillStyle = b.palette[b.next.id];
+          ctx.fillRect(hx + 22 + x * 11, 44 + y * 11, 9, 9);
+        }
+      }
+    }
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("SCORE", hx + 10, 96);
+    ctx.fillStyle = "#fde68a";
+    ctx.fillText(String(b.score), hx + 10, 108);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("LINES", hx + 10, 128);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillText(String(b.lines), hx + 10, 140);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("LEVEL", hx + 10, 160);
+    ctx.fillStyle = "#a78bfa";
+    ctx.fillText(String(b.level), hx + 10, 172);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("HEAT / CHG", hx + 10, 192);
+    ctx.fillStyle = "#03060c";
+    ctx.fillRect(hx + 10, 198, 92, 9);
+    ctx.fillStyle = b.heat > 75 ? "#fb7185" : (b.heat > 45 ? "#f59e0b" : "#34d399");
+    ctx.fillRect(hx + 11, 199, Math.floor((b.heat / 100) * 90), 7);
+
+    // Status overlays
+    if (b.gameOver) {
+      ctx.fillStyle = "rgba(0,0,0,0.72)";
+      ctx.fillRect(wx, 96, BW * cell, 44);
+      ctx.fillStyle = "#fb7185";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText("GAME OVER", wx + 15, 122);
+    } else if (b.brownout > 0) {
+      ctx.fillStyle = "rgba(251,113,133,0.38)";
+      ctx.fillRect(wx, 96, BW * cell, 40);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 9px monospace";
+      ctx.fillText("6502 BROWNOUT", wx + 10, 120);
+    } else if (gl) {
+      // Authentic CHR scanline jitter
+      const slices = 3 + (b.glitchSeed % 4);
+      for (let i = 0; i < slices; i++) {
+        const sy = (wy + ((b.glitchSeed * (i + 3) * 19) % (BH * cell - 8))) | 0;
+        const sh = 4 + ((i * 3) % 6);
+        const shift = (((b.glitchSeed + i * 23) % 13) - 6) * 2;
+        ctx.drawImage(ctx.canvas, wx, sy, BW * cell, sh, wx + shift, sy, BW * cell, sh);
+        if (i % 2 === 0) {
+          ctx.fillStyle = isP1 ? "rgba(56,189,248,0.22)" : "rgba(251,113,133,0.22)";
+          ctx.fillRect(wx, sy, BW * cell, 2);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 6. CENTER 12×6 MATRIX / BRIDGE & DUAL-TRACE OSCILLOSCOPE
+  // =========================================================================
+  const bCtx = document.getElementById("bridgeCanvas").getContext("2d");
+  const sCtx = document.getElementById("scopeCanvas").getContext("2d");
+
+  function drawBridge() {
+    const w = bCtx.canvas.width, h = bCtx.canvas.height;
+    bCtx.fillStyle = "#03060c";
+    bCtx.fillRect(0, 0, w, h);
+
+    const cw = (w - 24) / COLS_MAT, ch = (h - 20) / ROWS_MAT;
+    for (let r = 0; r < ROWS_MAT; r++) {
+      let rowFlush = false;
+      for (let c = 0; c < COLS_MAT; c++) {
+        const idx = r * COLS_MAT + c;
+        const m = sim.male[idx], f = sim.female[idx];
+        if (m.flushing || f.flushing) rowFlush = true;
+      }
+      // Row flush bus line
+      const ry = 10 + r * ch + ch / 2;
+      bCtx.strokeStyle = rowFlush ? "rgba(251,113,133,0.9)" : "rgba(56,189,248,0.14)";
+      bCtx.lineWidth = rowFlush ? 2 : 1;
+      bCtx.beginPath(); bCtx.moveTo(8, ry); bCtx.lineTo(w - 8, ry); bCtx.stroke();
+
+      for (let c = 0; c < COLS_MAT; c++) {
+        const idx = r * COLS_MAT + c;
+        const m = sim.male[idx], f = sim.female[idx];
+        const x = 12 + c * cw, y = 10 + r * ch;
+        const ml = Math.max(0.1, Math.min(1, m.vCache / 5.0));
+        const fl = Math.max(0.1, Math.min(1, f.vCache / 5.0));
+
+        // Left half = TM-72 (amber/rose), right half = ND-72 (violet/cyan)
+        bCtx.fillStyle = m.flushing ? "#fb7185" : `rgba(245,158,11,${0.25 + ml * 0.75})`;
+        bCtx.fillRect(x + 2, y + 3, cw * 0.42, ch - 6);
+        bCtx.fillStyle = f.flushing ? "#38bdf8" : `rgba(167,139,250,${0.25 + fl * 0.75})`;
+        bCtx.fillRect(x + cw * 0.50, y + 3, cw * 0.42, ch - 6);
+      }
+    }
+  }
+
+  function drawScope() {
+    const w = sCtx.canvas.width, h = sCtx.canvas.height;
+    sCtx.fillStyle = "#03060c";
+    sCtx.fillRect(0, 0, w, h);
+
+    sCtx.strokeStyle = "rgba(56,189,248,0.1)";
+    for (let g = 1; g < 4; g++) {
+      const py = (g / 4) * h;
+      sCtx.beginPath(); sCtx.moveTo(0, py); sCtx.lineTo(w, py); sCtx.stroke();
+    }
+
+    const drawCh = (arr, col, lw) => {
+      sCtx.strokeStyle = col; sCtx.lineWidth = lw; sCtx.beginPath();
+      for (let i = 0; i < SCOPE_LEN; i++) {
+        const idx = (scopeBuf.idx + i) % SCOPE_LEN;
+        const x = (i / (SCOPE_LEN - 1)) * w;
+        const y = h - (arr[idx] / 5.5) * (h - 10) - 5;
+        if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+      }
+      sCtx.stroke();
+    };
+    drawCh(scopeBuf.mFlush, "rgba(251,113,133,0.48)", 1.0);
+    drawCh(scopeBuf.fFlush, "rgba(56,189,248,0.48)", 1.0);
+    drawCh(scopeBuf.female, "#a78bfa", 1.7);
+    drawCh(scopeBuf.male, "#f59e0b", 1.8);
+  }
+
+  // =========================================================================
+  // 7. INPUT & UI BINDINGS
+  // =========================================================================
+  window.addEventListener("keydown", (e) => {
+    const k = e.code;
+    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(k)) e.preventDefault();
+    if (sim.paused) return;
+
+    // P1: A/D move, W rotate, S soft drop, Space hard drop
+    if (k === "KeyA") tryMove(b1, -1, 0);
+    if (k === "KeyD") tryMove(b1, 1, 0);
+    if (k === "KeyW") tryRotate(b1);
+    if (k === "KeyS") { if (tryMove(b1, 0, 1)) b1.score += 1; }
+    if (k === "Space") hardDrop(b1, true);
+
+    // P2: Arrow keys or J/L move, I rotate, K soft drop, Enter hard drop
+    if (!aiEnabled) {
+      if (k === "ArrowLeft" || k === "KeyJ") tryMove(b2, -1, 0);
+      if (k === "ArrowRight" || k === "KeyL") tryMove(b2, 1, 0);
+      if (k === "ArrowUp" || k === "KeyI") tryRotate(b2);
+      if (k === "ArrowDown" || k === "KeyK") { if (tryMove(b2, 0, 1)) b2.score += 1; }
+      if (k === "Enter") hardDrop(b2, false);
+    }
+  });
+
+  document.getElementById("p1Left").addEventListener("click", () => tryMove(b1, -1, 0));
+  document.getElementById("p1Right").addEventListener("click", () => tryMove(b1, 1, 0));
+  document.getElementById("p1Rot").addEventListener("click", () => tryRotate(b1));
+  document.getElementById("p1Down").addEventListener("click", () => tryMove(b1, 0, 1));
+  document.getElementById("p1Drop").addEventListener("click", () => hardDrop(b1, true));
+
+  document.getElementById("p2Left").addEventListener("click", () => { if (!aiEnabled) tryMove(b2, -1, 0); });
+  document.getElementById("p2Right").addEventListener("click", () => { if (!aiEnabled) tryMove(b2, 1, 0); });
+  document.getElementById("p2Rot").addEventListener("click", () => { if (!aiEnabled) tryRotate(b2); });
+  document.getElementById("p2Down").addEventListener("click", () => { if (!aiEnabled) tryMove(b2, 0, 1); });
+  document.getElementById("p2Drop").addEventListener("click", () => { if (!aiEnabled) hardDrop(b2, false); });
+
+  const btnPause = document.getElementById("btnPause");
+  btnPause.addEventListener("click", () => {
+    sim.paused = !sim.paused;
+    btnPause.textContent = sim.paused ? "▶ Start" : "❚❚ Pause";
+    btnPause.classList.toggle("active", !sim.paused);
+  });
+  document.getElementById("btnReset").addEventListener("click", resetAll);
+  document.getElementById("btnAudio").addEventListener("click", toggleAudio);
+  document.getElementById("aiToggle").addEventListener("change", (e) => { aiEnabled = e.target.checked; });
+  document.getElementById("modeSelect").addEventListener("change", (e) => { sim.mode = e.target.value; });
+  document.getElementById("mateSlider").addEventListener("input", (e) => {
+    sim.mateGain = Number(e.target.value);
+    document.getElementById("mateVal").textContent = sim.mateGain.toFixed(2);
+  });
+  document.getElementById("droopSlider").addEventListener("input", (e) => {
+    sim.droopGain = Number(e.target.value);
+    document.getElementById("droopVal").textContent = sim.droopGain.toFixed(2);
+  });
+  document.getElementById("btnInjTM").addEventListener("click", () => pumpBank(sim.male, 28, 3.9));
+  document.getElementById("btnInjND").addEventListener("click", () => pumpBank(sim.female, 28, 3.9));
+
+  // =========================================================================
+  // 8. MAIN LOOP
+  // =========================================================================
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+
+    if (!sim.paused) {
+      if (aiEnabled) stepAI(b2, dt);
+      stepAnalog(dt);
+      stepBoard(b1, dt, true);
+      stepBoard(b2, dt, false);
+    }
+
+    drawNESBoard(ctxP1, b1, true);
+    drawNESBoard(ctxP2, b2, false);
+    drawBridge();
+    drawScope();
+
+    document.getElementById("hVdd").textContent = `VDD ${sim.vddRail.toFixed(2)}V`;
+    document.getElementById("hCoh").textContent = `COH ${sim.coherencePct}%`;
+    document.getElementById("hFlush").textContent = `FL ${sim.totalFlushes}`;
+    document.getElementById("mVdd").textContent = `${sim.vddRail.toFixed(2)} V`;
+    document.getElementById("mBridge").textContent = `${sim.lastBridgeMa.toFixed(2)} mA`;
+    document.getElementById("mCoh").textContent = `${sim.coherencePct}%`;
+    document.getElementById("mFlush").textContent = String(sim.totalFlushes);
+    document.getElementById("p1Badge").textContent = `SC ${b1.score} • LV ${b1.level}`;
+    document.getElementById("p2Badge").textContent = `SC ${b2.score} • LV ${b2.level}`;
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

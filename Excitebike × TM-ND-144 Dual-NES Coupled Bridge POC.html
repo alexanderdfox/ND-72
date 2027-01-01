@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Excitebike × TM-ND-144 Dual-NES Coupled Bridge POC</title>
+<style>
+  :root {
+    --bg: #04070d;
+    --panel: rgba(8, 15, 28, 0.92);
+    --panel-2: rgba(12, 22, 38, 0.94);
+    --stroke: rgba(125, 211, 252, 0.22);
+    --ink: #e5f1fb;
+    --muted: #7f99b4;
+    --cyan: #38bdf8;
+    --ice: #bae6fd;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; min-height: 100vh;
+    background: radial-gradient(circle at 50% 25%, #0c1a2e 0%, #04070d 78%);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .app {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 8px 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .dot {
+    width: 10px; height: 10px; border-radius: 3px;
+    background: linear-gradient(135deg, var(--amber), var(--cyan), var(--violet));
+    box-shadow: 0 0 10px rgba(56,189,248,0.75);
+  }
+  .brand h1 {
+    margin: 0; font-size: 13.5px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--ice);
+  }
+  .brand .sub {
+    font-size: 10.5px; color: var(--muted); font-family: ui-monospace, monospace;
+  }
+  .top-actions {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+
+  /* Buttons & Inputs */
+  button, select {
+    background: rgba(14, 28, 48, 0.94);
+    color: var(--ink);
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  button:hover, select:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.96); }
+  button:active { transform: translateY(1px); }
+  button.primary { border-color: var(--cyan); color: var(--ice); background: rgba(56,189,248,0.16); }
+  button.amber { border-color: var(--amber); color: #fde68a; background: rgba(245,158,11,0.14); }
+  button.violet { border-color: var(--violet); color: #ddd6fe; background: rgba(167,139,250,0.14); }
+  button.rose { border-color: var(--rose); color: #fecdd3; background: rgba(251,113,133,0.14); }
+  button.active { border-color: var(--emerald); color: var(--emerald); background: rgba(52,211,153,0.14); }
+
+  input[type="range"] {
+    width: 82px; accent-color: var(--cyan); cursor: pointer;
+  }
+
+  /* Main Arena Grid */
+  .arena {
+    display: grid;
+    grid-template-columns: 1fr 290px 1fr;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .console-card {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.52);
+  }
+  .console-card.p1 { border-color: rgba(245, 158, 11, 0.35); }
+  .console-card.p2 { border-color: rgba(167, 139, 250, 0.35); }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .card-title {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+  .p1 .card-title { color: var(--amber); }
+  .p2 .card-title { color: var(--violet); }
+  .badge {
+    font-size: 10px;
+    font-family: ui-monospace, monospace;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(14, 28, 48, 0.9);
+    border: 1px solid rgba(125,211,252,0.2);
+    color: var(--ice);
+  }
+
+  /* Retro CRT Viewport */
+  .crt-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 256 / 240;
+    background: #020408;
+    border: 2px solid #1e3a5f;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: inset 0 0 24px rgba(0,0,0,0.85);
+  }
+  .p1 .crt-frame { border-color: rgba(245,158,11,0.45); }
+  .p2 .crt-frame { border-color: rgba(167,139,250,0.45); }
+
+  .nes-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .scanlines {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,0.24) 3px,
+      rgba(0,0,0,0.24) 4px
+    );
+  }
+
+  /* Touch / Click Pads */
+  .pad-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+  .pad-btn {
+    padding: 7px 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    text-align: center;
+    touch-action: manipulation;
+  }
+  .pad-hint {
+    font-size: 9.5px;
+    color: var(--muted);
+    font-family: ui-monospace, monospace;
+    text-align: center;
+  }
+
+  /* Center TM-ND-144 Bridge Strip */
+  .bridge-card {
+    background: var(--panel);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 10px;
+    padding: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.52);
+  }
+  .bridge-card h2 {
+    margin: 0;
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    text-align: center;
+  }
+  #bridgeCanvas {
+    width: 100%;
+    height: 158px;
+    display: block;
+    background: #03060c;
+    border: 1px solid rgba(56,189,248,0.2);
+    border-radius: 6px;
+  }
+  .metric-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .metric {
+    background: rgba(14, 28, 48, 0.8);
+    border: 1px solid rgba(125,211,252,0.14);
+    border-radius: 6px;
+    padding: 5px 6px;
+  }
+  .metric .k { font-size: 8.5px; color: var(--muted); display: block; letter-spacing: 0.08em; }
+  .metric .v { font-size: 12px; font-weight: 700; color: var(--ice); font-family: ui-monospace, monospace; }
+
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .ctrl-row select { width: 100%; font-size: 10px; padding: 4px 6px; }
+  .inject-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+
+  /* Bottom Oscilloscope & Telemetry Bar */
+  .scope-panel {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 9px 11px;
+    display: grid;
+    grid-template-columns: 1fr 310px;
+    gap: 10px;
+    align-items: center;
+  }
+  .scope-wrap {
+    background: #03060c;
+    border: 1px solid rgba(56,189,248,0.2);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  #scopeCanvas {
+    width: 100%;
+    height: 112px;
+    display: block;
+  }
+  .legend {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 10.5px;
+    line-height: 1.38;
+    color: var(--muted);
+  }
+  .legend-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-family: ui-monospace, monospace;
+    font-size: 10px;
+    color: var(--ink);
+  }
+  .sw {
+    display: inline-block; width: 9px; height: 9px; border-radius: 2px;
+    margin-right: 4px; vertical-align: middle;
+  }
+
+  @media (max-width: 1100px) {
+    .arena { grid-template-columns: 1fr; }
+    #bridgeCanvas { height: 120px; }
+    .scope-panel { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>Excitebike × TM-ND-144 Dual-NES Coupled Bridge POC</h1>
+        <div class="sub">TM-72 Male Core (P1) ↔ 72-Pin Buffered Analog Bridge ↔ ND-72 Female Ring (P2 / AI)</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="badge" id="raceTimer">TIME 00:00.0</span>
+      <button id="btnAudio">🔇 Audio CV: Off</button>
+      <button id="btnRestart" class="primary">↻ Restart Race</button>
+    </div>
+  </header>
+
+  <!-- Main Dual-NES Arena + Center Bridge -->
+  <main class="arena">
+    <!-- Console A: TM-72 Male Core -->
+    <section class="console-card p1">
+      <div class="card-head">
+        <span class="card-title">Console A — TM-72 Male Core (P1)</span>
+        <span class="badge" id="p1LapBadge">LAP 1/3</span>
+      </div>
+      <div class="crt-frame">
+        <canvas id="canvasP1" class="nes-canvas" width="256" height="240"></canvas>
+        <div class="scanlines"></div>
+      </div>
+      <div class="pad-row">
+        <button class="pad-btn" id="p1Up">▲ W Lane</button>
+        <button class="pad-btn" id="p1Down">▼ S Lane</button>
+        <button class="pad-btn" id="p1Gas">▶ A Gas</button>
+        <button class="pad-btn amber" id="p1Turbo">⚡ D / Space Turbo</button>
+      </div>
+      <div class="pad-hint">Keyboard: W/S (lane) • A (gas) • D or Space (turbo)</div>
+    </section>
+
+    <!-- Center TM-ND-144 Mini-Bridge Strip -->
+    <section class="bridge-card">
+      <h2>TM-ND-144 Coupled Bridge</h2>
+      <canvas id="bridgeCanvas" width="270" height="158"></canvas>
+      <div class="metric-grid">
+        <div class="metric"><span class="k">VDD_RAIL</span><span class="v" id="mVdd" style="color:#34d399">5.00 V</span></div>
+        <div class="metric"><span class="k">COHERENCE</span><span class="v" id="mCoh" style="color:#38bdf8">0%</span></div>
+        <div class="metric"><span class="k">TOTAL FLUSHES</span><span class="v" id="mFlush" style="color:#fb7185">0</span></div>
+        <div class="metric"><span class="k">BRIDGE I</span><span class="v" id="mBridge" style="color:#f59e0b">0.00 mA</span></div>
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-row">
+          <label for="mateSlider">Mate Gain: <strong id="mateVal" style="color:#bae6fd">0.55</strong></label>
+          <input id="mateSlider" type="range" min="0" max="1" step="0.05" value="0.55" />
+        </div>
+        <div class="ctrl-row">
+          <label for="droopSlider">Rail Droop: <strong id="droopVal" style="color:#bae6fd">0.45</strong></label>
+          <input id="droopSlider" type="range" min="0" max="1" step="0.05" value="0.45" />
+        </div>
+        <div class="ctrl-row" style="flex-direction:column;align-items:stretch;gap:3px;">
+          <label for="modeSelect">Coupling Mode</label>
+          <select id="modeSelect">
+            <option value="chr_safe">CHR Safe (Glitch Only)</option>
+            <option value="chr_audio">CHR + Audio CV</option>
+            <option value="prg_risky">PRG + CHR (Risky)</option>
+          </select>
+        </div>
+      </div>
+      <div class="inject-row">
+        <button id="btnInjTM" class="rose">Inject TM Flush</button>
+        <button id="btnInjND" class="violet">Inject ND Flush</button>
+      </div>
+    </section>
+
+    <!-- Console B: ND-72 Female Ring -->
+    <section class="console-card p2">
+      <div class="card-head">
+        <span class="card-title">Console B — ND-72 Female Ring (P2)</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label style="font-size:10px;color:#ddd6fe;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+            <input id="aiToggle" type="checkbox" checked style="accent-color:#a78bfa;cursor:pointer;" /> AI Rival
+          </label>
+          <span class="badge" id="p2LapBadge">LAP 1/3</span>
+        </div>
+      </div>
+      <div class="crt-frame">
+        <canvas id="canvasP2" class="nes-canvas" width="256" height="240"></canvas>
+        <div class="scanlines"></div>
+      </div>
+      <div class="pad-row">
+        <button class="pad-btn" id="p2Up">▲ Up</button>
+        <button class="pad-btn" id="p2Down">▼ Down</button>
+        <button class="pad-btn" id="p2Gas">▶ Left Gas</button>
+        <button class="pad-btn violet" id="p2Turbo">⚡ Right Turbo</button>
+      </div>
+      <div class="pad-hint">Keyboard: ↑/↓ (lane) • ← (gas) • → (turbo) • AI Rival on by default</div>
+    </section>
+  </main>
+
+  <!-- Bottom Oscilloscope & Telemetry Bar -->
+  <section class="scope-panel">
+    <div class="scope-wrap">
+      <canvas id="scopeCanvas" width="900" height="112"></canvas>
+    </div>
+    <div class="legend">
+      <div class="legend-tags">
+        <span><i class="sw" style="background:#f59e0b"></i>T_CACHE (♂)</span>
+        <span><i class="sw" style="background:#a78bfa"></i>S_CACHE (♀)</span>
+        <span><i class="sw" style="background:#fb7185"></i>mFlush</span>
+        <span><i class="sw" style="background:#38bdf8"></i>fFlush</span>
+      </div>
+      <div>
+        Turbo presses pump <strong>V_SHARD</strong> pulses into <strong>Cbin (470 nF)</strong>;
+        simultaneous bursts droop <strong>VDD_RAIL</strong>. When a bank crosses
+        <strong>VTH (3.6 V)</strong> and fires <strong>BUS_FLUSH</strong>, the rival NES receives
+        CHR scanline/palette glitches while PRG remains isolated unless <em>PRG + CHR (Risky)</em> is enabled.
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. ANALOG LIF ODE CONSTANTS (exact values from coupled.html)
+  // =========================================================================
+  const N = 72;
+  const TWO_PI = Math.PI * 2;
+  const C = {
+    VREF: 5.0, VTH: 3.6, V25: 2.5, VDD_RAW: 5.0,
+    Rd: 100.0, Cd: 10e-6, Rinj: 300.0, Cbin: 470e-9,
+    Rlk: 22000.0, Ralu: 2000.0, Rdmp: 100.0, Rin: 10000.0, Rhys: 100000.0,
+    Vf_diode: 0.65, f_DITH: 330.0, f_LFO: 100.0, pulsePeriod: 0.001
+  };
+
+  const makeBank = (phaseOffset, dutyShift) =>
+    Array.from({ length: N }, (_, i) => ({
+      id: i,
+      phase: (i / N) * TWO_PI + phaseOffset,
+      dutyOffset: (i * 0.00017 + dutyShift) % C.pulsePeriod,
+      vCache: ((i * 3) % 7) * 0.25,
+      vShard: 0,
+      vAluGate: 0,
+      vCmpP: 0,
+      flushing: false,
+      burstTimer: 0,
+      flash: 0
+    }));
+
+  const sim = {
+    t: 0,
+    vddRail: 5.0,
+    flushDroopV: 0.0,
+    vThEff: 3.6,
+    mateGain: 0.55,
+    droopGain: 0.45,
+    mode: "chr_safe",
+    selected: 0,
+    totalFlushes: 0,
+    syncWindow: [],
+    coherencePct: 0,
+    lastBridgeMa: 0,
+    mFlushEvents: 0,
+    fFlushEvents: 0,
+    male: makeBank(0.0, 0.0),
+    female: makeBank(Math.PI / 6, 0.00035)
+  };
+
+  const SCOPE_LEN = 260;
+  const scopeBuf = {
+    male: new Float32Array(SCOPE_LEN),
+    female: new Float32Array(SCOPE_LEN),
+    mFlush: new Float32Array(SCOPE_LEN),
+    fFlush: new Float32Array(SCOPE_LEN),
+    idx: 0
+  };
+
+  // Optional tiny WebAudio synth for "CHR + Audio CV" mode
+  let audioCtx = null, oscA = null, gainA = null, audioOn = false;
+  function toggleAudio() {
+    if (!audioOn) {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        oscA = audioCtx.createOscillator();
+        gainA = audioCtx.createGain();
+        oscA.type = "square";
+        oscA.frequency.value = 180;
+        gainA.gain.value = 0.0;
+        oscA.connect(gainA);
+        gainA.connect(audioCtx.destination);
+        oscA.start();
+        audioOn = true;
+      } catch {
+        audioOn = false;
+      }
+    } else {
+      audioOn = false;
+      if (gainA) gainA.gain.value = 0;
+      if (oscA) { try { oscA.stop(); } catch {} oscA = null; }
+    }
+    const btn = document.getElementById("btnAudio");
+    btn.textContent = audioOn ? "🔊 Audio CV: On" : "🔇 Audio CV: Off";
+    btn.classList.toggle("active", audioOn);
+  }
+
+  // =========================================================================
+  // 2. TRACK & RACER STATE (Excitebike 3-Lap Dual-NES Simulation)
+  // =========================================================================
+  const TRACK_LEN = 2400;
+  const TOTAL_LAPS = 3;
+  const LANES = 4; // 0..3 top to bottom
+  const LANE_Y = [108, 128, 148, 168];
+
+  // Deterministic track features (ramps, mud, cool strips)
+  const FEATURES = [];
+  for (let x = 220; x < TRACK_LEN - 120; x += 155) {
+    const pick = ((x * 7) % 10);
+    if (pick < 4) {
+      FEATURES.push({ x, w: 38, lane: (x / 155) % LANES | 0, type: "ramp" });
+    } else if (pick < 7) {
+      FEATURES.push({ x, w: 58, lane: ((x / 155) + 1) % LANES | 0, type: "mud" });
+      FEATURES.push({ x: x + 28, w: 48, lane: ((x / 155) + 2) % LANES | 0, type: "mud" });
+    } else {
+      FEATURES.push({ x, w: 42, lane: ((x / 155) + 3) % LANES | 0, type: "cool" });
+    }
+  }
+
+  function makeRacer(name, colors) {
+    return {
+      name,
+      colors,
+      dist: 0,
+      lap: 1,
+      lane: 1,
+      speed: 0,
+      z: 0,       // jump height
+      vz: 0,
+      temp: 18,   // 0..100 engine heat
+      overheat: 0,
+      finished: false,
+      finishTime: 0,
+      glitchTimer: 0,
+      glitchSeed: 0,
+      prgStall: 0,
+      wheelPhase: 0,
+      aiLaneTimer: 0,
+      input: { up: false, down: false, gas: false, turbo: false }
+    };
+  }
+
+  let p1 = makeRacer("P1", { body: "#f59e0b", trim: "#38bdf8", rider: "#fef3c7" });
+  let p2 = makeRacer("P2", { body: "#a78bfa", trim: "#34d399", rider: "#ede9fe" });
+  let raceTime = 0;
+  let aiEnabled = true;
+
+  function restartRace() {
+    p1 = makeRacer("P1", { body: "#f59e0b", trim: "#38bdf8", rider: "#fef3c7" });
+    p2 = makeRacer("P2", { body: "#a78bfa", trim: "#34d399", rider: "#ede9fe" });
+    raceTime = 0;
+    sim.totalFlushes = 0;
+    sim.flushDroopV = 0;
+    sim.vddRail = 5.0;
+    sim.syncWindow.length = 0;
+    sim.male = makeBank(0.0, 0.0);
+    sim.female = makeBank(Math.PI / 6, 0.00035);
+    scopeBuf.male.fill(0); scopeBuf.female.fill(0);
+    scopeBuf.mFlush.fill(0); scopeBuf.fFlush.fill(0);
+  }
+
+  // =========================================================================
+  // 3. ANALOG ODE STEPPING (sub-stepped LIF physics)
+  // =========================================================================
+  function pumpBank(bank, intensity) {
+    const count = Math.max(2, Math.floor(N * intensity));
+    const start = (Math.floor(sim.t * 10000) * 7) % N;
+    for (let k = 0; k < count; k++) {
+      const cell = bank[(start + k) % N];
+      cell.burstTimer = Math.max(cell.burstTimer, 0.0022);
+    }
+  }
+
+  function stepAnalog(dtReal) {
+    // Turbo presses pump V_SHARD pulses into Cbin
+    if (p1.input.turbo && p1.overheat <= 0) pumpBank(sim.male, 0.14);
+    else if (p1.input.gas && p1.overheat <= 0) pumpBank(sim.male, 0.04);
+
+    if (p2.input.turbo && p2.overheat <= 0) pumpBank(sim.female, 0.14);
+    else if (p2.input.gas && p2.overheat <= 0) pumpBank(sim.female, 0.04);
+
+    const totalSimDt = dtReal * 0.0024;
+    const subSteps = 12;
+    const dt = totalSimDt / subSteps;
+
+    sim.mFlushEvents = 0;
+    sim.fFlushEvents = 0;
+
+    for (let s = 0; s < subSteps; s++) {
+      sim.t += dt;
+      sim.flushDroopV += (0 - sim.flushDroopV) * Math.min(1, dt / 0.0008);
+      sim.vThEff = C.VTH + sim.flushDroopV * (0.65 * sim.droopGain);
+
+      const vDith = 0.26 * Math.sin(TWO_PI * C.f_DITH * sim.t) + 0.12 * Math.sin(TWO_PI * 137 * sim.t + 1.1);
+      const vRaw = C.VDD_RAW + vDith - sim.flushDroopV * (0.85 * sim.droopGain);
+      sim.vddRail += ((vRaw - sim.vddRail) / (C.Rd * C.Cd)) * dt;
+      if (sim.vddRail < 3.0) sim.vddRail = 3.0;
+
+      const prevM = new Float32Array(N);
+      const prevF = new Float32Array(N);
+      const prevMFl = new Uint8Array(N);
+      const prevFFl = new Uint8Array(N);
+      for (let i = 0; i < N; i++) {
+        prevM[i] = sim.male[i].vCache;
+        prevF[i] = sim.female[i].vCache;
+        prevMFl[i] = sim.male[i].flushing ? 1 : 0;
+        prevFFl[i] = sim.female[i].flushing ? 1 : 0;
+      }
+
+      const updateCell = (cell, i, otherV, otherFl, isMale) => {
+        const pPhase = ((sim.t + cell.dutyOffset) % C.pulsePeriod) / C.pulsePeriod;
+        const autoOn = pPhase < (isMale ? 0.30 : 0.29);
+        if (cell.burstTimer > 0) cell.burstTimer = Math.max(0, cell.burstTimer - dt);
+        cell.vShard = (autoOn || cell.burstTimer > 0) ? C.VREF : 0.0;
+
+        let iInj = 0;
+        const vDrop = cell.vShard - C.Vf_diode - cell.vCache;
+        if (vDrop > 0) iInj = vDrop / C.Rinj;
+
+        const iBridge = sim.mateGain * ((otherV - cell.vCache) / 1800.0 + (otherFl ? 0.0024 : 0.0));
+        if (i === sim.selected && isMale) sim.lastBridgeMa = iBridge * 1000;
+
+        const vLfo = 2.5 + 2.5 * Math.sin(TWO_PI * C.f_LFO * sim.t + cell.phase);
+        cell.vAluGate = vLfo > C.V25 ? sim.vddRail : 0.0;
+        const iAlu = cell.vAluGate > 2.5 ? cell.vCache / C.Ralu : 0;
+        const iLeak = cell.vCache / C.Rlk;
+
+        const vOut = cell.flushing ? sim.vddRail : 0.0;
+        cell.vCmpP = (cell.vCache * C.Rhys + vOut * C.Rin) / (C.Rin + C.Rhys);
+        if (!cell.flushing && cell.vCmpP > sim.vThEff) {
+          cell.flushing = true;
+          cell.flash = 1.0;
+          sim.totalFlushes++;
+          if (isMale) sim.mFlushEvents++; else sim.fFlushEvents++;
+          sim.syncWindow.push(sim.t);
+          sim.flushDroopV = Math.min(1.5, sim.flushDroopV + 0.055 * sim.droopGain);
+          sim.vddRail = Math.max(3.0, sim.vddRail - 0.02 * sim.droopGain);
+        } else if (cell.flushing && cell.vCache < 0.85) {
+          cell.flushing = false;
+        }
+
+        const iDump = cell.flushing ? cell.vCache / C.Rdmp : 0;
+        const iNet = iInj + iBridge - iLeak - iAlu - iDump;
+        cell.vCache += (iNet / C.Cbin) * dt;
+        if (cell.vCache > sim.vddRail + 0.15) cell.vCache = sim.vddRail + 0.15;
+        if (cell.vCache < 0) cell.vCache = 0;
+        if (cell.flash > 0) cell.flash = Math.max(0, cell.flash - dt * 1600);
+      };
+
+      for (let i = 0; i < N; i++) {
+        updateCell(sim.male[i], i, prevF[i], prevFFl[i], true);
+        updateCell(sim.female[i], i, prevM[i], prevMFl[i], false);
+      }
+
+      const cutoff = sim.t - 0.001;
+      while (sim.syncWindow.length && sim.syncWindow[0] < cutoff) sim.syncWindow.shift();
+      sim.coherencePct = Math.min(100, Math.round((sim.syncWindow.length / (N * 2)) * 100));
+    }
+
+    // Trigger CHR glitch on receiving console when opposing bank flushes
+    if (sim.mFlushEvents > 0 && sim.mateGain > 0.05) {
+      p2.glitchTimer = Math.min(0.45, p2.glitchTimer + 0.09 * sim.mateGain);
+      p2.glitchSeed = (p2.glitchSeed + 13) % 997;
+      if (sim.mode === "prg_risky" && sim.mFlushEvents > 10 && p2.prgStall <= 0) {
+        p2.prgStall = 0.28;
+      }
+    }
+    if (sim.fFlushEvents > 0 && sim.mateGain > 0.05) {
+      p1.glitchTimer = Math.min(0.45, p1.glitchTimer + 0.09 * sim.mateGain);
+      p1.glitchSeed = (p1.glitchSeed + 17) % 997;
+      if (sim.mode === "prg_risky" && sim.fFlushEvents > 10 && p1.prgStall <= 0) {
+        p1.prgStall = 0.28;
+      }
+    }
+
+    // Optional Audio CV feedback
+    if (audioOn && oscA && gainA) {
+      if (sim.mode === "chr_audio") {
+        const freq = 140 + (sim.male[0].vCache / 5.0) * 260 + (sim.female[0].vCache / 5.0) * 180;
+        oscA.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.02);
+        gainA.gain.setTargetAtTime(0.03 + (sim.mFlushEvents + sim.fFlushEvents) * 0.008, audioCtx.currentTime, 0.02);
+      } else {
+        gainA.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.04);
+      }
+    }
+
+    // Record oscilloscope trace
+    const selM = sim.male[sim.selected];
+    const selF = sim.female[sim.selected];
+    const k = scopeBuf.idx;
+    scopeBuf.male[k] = selM.vCache;
+    scopeBuf.female[k] = selF.vCache;
+    scopeBuf.mFlush[k] = selM.flushing ? sim.vddRail : 0;
+    scopeBuf.fFlush[k] = selF.flushing ? sim.vddRail : 0;
+    scopeBuf.idx = (k + 1) % SCOPE_LEN;
+  }
+
+  // =========================================================================
+  // 4. RACER PHYSICS & AI RIVAL
+  // =========================================================================
+  function updateAI(r, dt) {
+    r.aiLaneTimer -= dt;
+    const xMod = r.dist % TRACK_LEN;
+    let mudAhead = false;
+    for (const f of FEATURES) {
+      const dx = f.x - xMod;
+      if (dx > 0 && dx < 65 && f.lane === r.lane && f.type === "mud") mudAhead = true;
+    }
+    if ((mudAhead || r.aiLaneTimer <= 0) && r.z === 0) {
+      if (mudAhead) {
+        r.lane = (r.lane + (Math.random() > 0.5 ? 1 : 3)) % LANES;
+        r.aiLaneTimer = 0.5;
+      } else {
+        r.aiLaneTimer = 1.4 + Math.random() * 1.6;
+      }
+    }
+    if (r.overheat > 0) {
+      r.input.gas = false; r.input.turbo = false;
+    } else if (r.temp > 78) {
+      r.input.gas = true; r.input.turbo = false;
+    } else {
+      r.input.gas = true; r.input.turbo = true;
+    }
+  }
+
+  function stepRacer(r, dt) {
+    if (r.glitchTimer > 0) r.glitchTimer = Math.max(0, r.glitchTimer - dt);
+    if (r.prgStall > 0) {
+      r.prgStall = Math.max(0, r.prgStall - dt);
+      r.speed *= 0.88;
+      return;
+    }
+    if (r.finished) {
+      r.speed *= 0.96;
+      r.dist += r.speed * dt;
+      return;
+    }
+
+    if (r.overheat > 0) {
+      r.overheat = Math.max(0, r.overheat - dt);
+      r.temp = Math.max(25, r.temp - 42 * dt);
+      r.speed *= 0.92;
+    } else {
+      const railFactor = 0.82 + 0.18 * (sim.vddRail / 5.0);
+      let targetSpeed = 0;
+      if (r.input.turbo) {
+        targetSpeed = 198 * railFactor;
+        r.temp += 26 * dt;
+      } else if (r.input.gas) {
+        targetSpeed = 128 * railFactor;
+        r.temp += 4 * dt;
+      } else {
+        targetSpeed = 0;
+        r.temp -= 22 * dt;
+      }
+
+      if (r.temp >= 100) {
+        r.temp = 100;
+        r.overheat = 1.7;
+      } else if (r.temp < 12) {
+        r.temp = 12;
+      }
+
+      // Check track features at current position
+      const xMod = r.dist % TRACK_LEN;
+      for (const f of FEATURES) {
+        if (f.lane === r.lane && xMod >= f.x && xMod <= f.x + f.w) {
+          if (f.type === "ramp" && r.z <= 2 && r.speed > 60) {
+            r.vz = Math.min(185, r.speed * 0.92);
+          } else if (f.type === "mud" && r.z <= 2 && !r.input.turbo) {
+            targetSpeed *= 0.45;
+          } else if (f.type === "cool" && r.z <= 2) {
+            r.temp = Math.max(10, r.temp - 55 * dt);
+          }
+        }
+      }
+
+      r.speed += (targetSpeed - r.speed) * Math.min(1, dt * 4.2);
+    }
+
+    // Vertical jump arc
+    if (r.z > 0 || r.vz > 0) {
+      r.z += r.vz * dt;
+      r.vz -= 420 * dt;
+      if (r.z <= 0) { r.z = 0; r.vz = 0; }
+    }
+
+    r.dist += r.speed * dt;
+    r.wheelPhase += r.speed * dt * 0.15;
+
+    const newLap = Math.floor(r.dist / TRACK_LEN) + 1;
+    if (newLap > TOTAL_LAPS) {
+      r.lap = TOTAL_LAPS;
+      r.finished = true;
+      r.finishTime = raceTime;
+    } else {
+      r.lap = newLap;
+    }
+  }
+
+  // =========================================================================
+  // 5. PIXEL-ART NES RENDERER (256x240) WITH CHR-LINE GLITCHES
+  // =========================================================================
+  const ctxP1 = document.getElementById("canvasP1").getContext("2d");
+  const ctxP2 = document.getElementById("canvasP2").getContext("2d");
+  ctxP1.imageSmoothingEnabled = false;
+  ctxP2.imageSmoothingEnabled = false;
+
+  function drawNES(ctx, r, isP1) {
+    const W = 256, H = 240;
+    const camX = r.dist - 56;
+    const gl = r.glitchTimer > 0 && sim.mateGain > 0.05;
+
+    // Sky & Stadium Crowd (retro NES bands)
+    ctx.fillStyle = isP1 ? "#0b2447" : "#181236";
+    ctx.fillRect(0, 0, W, 62);
+    // Crowd dots
+    ctx.fillStyle = gl ? "#fb7185" : (isP1 ? "#1d4e89" : "#312e81");
+    ctx.fillRect(0, 38, W, 24);
+    for (let cx = -((camX * 0.3) % 16); cx < W; cx += 16) {
+      ctx.fillStyle = ((Math.floor((cx + camX * 0.3) / 16)) % 2 === 0) ? "#f59e0b" : "#38bdf8";
+      ctx.fillRect(cx | 0, 44, 6, 4);
+      ctx.fillStyle = "#e2eef8";
+      ctx.fillRect((cx + 8) | 0, 50, 5, 4);
+    }
+
+    // Track Fence
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(0, 62, W, 34);
+    ctx.fillStyle = isP1 ? "#38bdf8" : "#a78bfa";
+    for (let fx = -((camX) % 32); fx < W; fx += 32) {
+      ctx.fillRect(fx | 0, 68, 22, 6);
+    }
+
+    // Dirt Track Lanes
+    ctx.fillStyle = "#5c3b1e";
+    ctx.fillRect(0, 96, W, 86);
+    ctx.fillStyle = "#7a4e26";
+    ctx.fillRect(0, 98, W, 18);
+    ctx.fillRect(0, 138, W, 18);
+
+    // Lane dividers
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    for (let l = 1; l < LANES; l++) {
+      const ly = 96 + l * 21;
+      for (let dx = -((camX) % 24); dx < W; dx += 24) {
+        ctx.fillRect(dx | 0, ly, 12, 1);
+      }
+    }
+
+    // Finish Line (repeats every TRACK_LEN)
+    const finScreen = Math.floor((TRACK_LEN - (camX % TRACK_LEN)));
+    if (finScreen > -20 && finScreen < W + 20) {
+      for (let row = 0; row < 12; row++) {
+        ctx.fillStyle = row % 2 === 0 ? "#ffffff" : "#000000";
+        ctx.fillRect(finScreen, 96 + row * 7, 6, 7);
+        ctx.fillStyle = row % 2 === 1 ? "#ffffff" : "#000000";
+        ctx.fillRect(finScreen + 6, 96 + row * 7, 6, 7);
+      }
+    }
+
+    // Draw Track Features
+    const startLapX = Math.floor(camX / TRACK_LEN) * TRACK_LEN;
+    for (let lapOff = 0; lapOff <= TRACK_LEN; lapOff += TRACK_LEN) {
+      for (const f of FEATURES) {
+        const sx = Math.floor(startLapX + lapOff + f.x - camX);
+        if (sx < -64 || sx > W + 10) continue;
+        const fy = 96 + f.lane * 21;
+        if (f.type === "ramp") {
+          ctx.fillStyle = "#d97706";
+          ctx.fillRect(sx, fy + 8, f.w, 12);
+          ctx.fillStyle = "#fde68a";
+          ctx.fillRect(sx + f.w - 10, fy + 4, 10, 16);
+        } else if (f.type === "mud") {
+          ctx.fillStyle = "#29180b";
+          ctx.fillRect(sx, fy + 4, f.w, 14);
+          ctx.fillStyle = "#452811";
+          ctx.fillRect(sx + 6, fy + 6, f.w - 12, 4);
+        } else if (f.type === "cool") {
+          ctx.fillStyle = "#0ea5e9";
+          ctx.fillRect(sx, fy + 5, f.w, 12);
+          ctx.fillStyle = "#bae6fd";
+          ctx.fillRect(sx + 4, fy + 8, 8, 6);
+          ctx.fillRect(sx + 18, fy + 8, 8, 6);
+        }
+      }
+    }
+
+    // Bike & Rider sprite
+    const bx = 56;
+    const baseBy = LANE_Y[r.lane];
+    const by = Math.floor(baseBy - r.z * 0.45);
+    // Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    ctx.fillRect(bx - 10, baseBy + 4, 24, 5);
+    // Wheels
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(bx - 10, by - 2, 8, 8);
+    ctx.fillRect(bx + 6, by - 2, 8, 8);
+    ctx.fillStyle = (Math.floor(r.wheelPhase) % 2 === 0) ? "#e2eef8" : "#64748b";
+    ctx.fillRect(bx - 8, by, 4, 4);
+    ctx.fillRect(bx + 8, by, 4, 4);
+    // Frame
+    ctx.fillStyle = r.colors.body;
+    ctx.fillRect(bx - 6, by - 8, 16, 7);
+    ctx.fillStyle = r.colors.trim;
+    ctx.fillRect(bx + 4, by - 12, 6, 6);
+    // Rider
+    ctx.fillStyle = r.colors.rider;
+    ctx.fillRect(bx - 3, by - 17, 7, 8);
+    ctx.fillStyle = r.colors.trim;
+    ctx.fillRect(bx - 1, by - 22, 6, 5);
+    // Turbo flame
+    if (r.input.turbo && r.overheat <= 0 && !r.finished) {
+      ctx.fillStyle = (Math.floor(sim.t * 2000) % 2 === 0) ? "#fb7185" : "#fde047";
+      ctx.fillRect(bx - 18, by - 6, 8, 4);
+    }
+
+    // Bottom HUD Panel (Engine Temperature Gauge)
+    ctx.fillStyle = "#050b14";
+    ctx.fillRect(0, 182, W, 58);
+    ctx.fillStyle = "#1e3a5f";
+    ctx.fillRect(0, 182, W, 2);
+
+    ctx.font = "bold 9px monospace";
+    ctx.fillStyle = "#bae6fd";
+    ctx.fillText("TEMP", 10, 200);
+    // Temp Bar
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(42, 192, 128, 10);
+    const fillW = Math.floor((r.temp / 100) * 124);
+    ctx.fillStyle = r.overheat > 0 ? "#fb7185" : (r.temp > 78 ? "#f59e0b" : "#34d399");
+    ctx.fillRect(44, 194, fillW, 6);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText(`SPD ${Math.floor(r.speed)}`, 180, 200);
+    ctx.fillText(`LAP ${r.lap}/${TOTAL_LAPS}`, 10, 219);
+    ctx.fillText(`VDD ${sim.vddRail.toFixed(2)}V`, 82, 219);
+    if (r.overheat > 0) {
+      ctx.fillStyle = "#fb7185";
+      ctx.fillText("OVERHEAT!", 172, 219);
+    } else if (r.prgStall > 0) {
+      ctx.fillStyle = "#fb7185";
+      ctx.fillText("PRG STALL!", 166, 219);
+    } else if (r.finished) {
+      ctx.fillStyle = "#34d399";
+      ctx.fillText(`FINISH ${r.finishTime.toFixed(1)}s`, 156, 219);
+    } else if (gl) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText("CHR GLITCH", 168, 219);
+    }
+
+    // Authentic NES-style CHR line corruption driven by opposing BUS_FLUSH
+    if (gl) {
+      const slices = 4 + (r.glitchSeed % 5);
+      for (let i = 0; i < slices; i++) {
+        const sy = ((r.glitchSeed * (i + 3) * 17) % 168) | 0;
+        const sh = 4 + ((i * 5) % 9);
+        const shift = (((r.glitchSeed + i * 29) % 17) - 8) * 2;
+        ctx.drawImage(ctx.canvas, 0, sy, W, sh, shift, sy, W, sh);
+        if (i % 2 === 0) {
+          ctx.fillStyle = isP1 ? "rgba(56,189,248,0.22)" : "rgba(251,113,133,0.22)";
+          ctx.fillRect(0, sy, W, 2);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 6. CENTER BRIDGE STRIP & BOTTOM OSCILLOSCOPE RENDERERS
+  // =========================================================================
+  const bCtx = document.getElementById("bridgeCanvas").getContext("2d");
+  const sCtx = document.getElementById("scopeCanvas").getContext("2d");
+
+  function drawBridge() {
+    const w = bCtx.canvas.width, h = bCtx.canvas.height;
+    bCtx.fillStyle = "#03060c";
+    bCtx.fillRect(0, 0, w, h);
+
+    // Draw 18 representative mated lanes across the strip
+    const shown = 18;
+    for (let k = 0; k < shown; k++) {
+      const i = k * 4;
+      const m = sim.male[i], f = sim.female[i];
+      const y = 10 + (k / (shown - 1)) * (h - 20);
+      const active = m.flushing || f.flushing;
+
+      // Connecting bridge trace
+      bCtx.strokeStyle = active
+        ? (m.flushing ? "rgba(251,113,133,0.95)" : "rgba(56,189,248,0.95)")
+        : "rgba(56,189,248,0.16)";
+      bCtx.lineWidth = active ? 2.2 : 1;
+      bCtx.beginPath();
+      bCtx.moveTo(28, y);
+      bCtx.lineTo(w - 28, y);
+      bCtx.stroke();
+
+      // Male node (TM-72)
+      const mLoad = Math.max(0.1, Math.min(1, m.vCache / 5.0));
+      bCtx.fillStyle = m.flushing ? "#fb7185" : `rgba(245,158,11,${0.35 + mLoad * 0.65})`;
+      bCtx.fillRect(10, y - 3, 18, 6);
+
+      // Female node (ND-72)
+      const fLoad = Math.max(0.1, Math.min(1, f.vCache / 5.0));
+      bCtx.fillStyle = f.flushing ? "#38bdf8" : `rgba(167,139,250,${0.35 + fLoad * 0.65})`;
+      bCtx.fillRect(w - 28, y - 3, 18, 6);
+    }
+  }
+
+  function drawScope() {
+    const w = sCtx.canvas.width, h = sCtx.canvas.height;
+    sCtx.fillStyle = "#03060c";
+    sCtx.fillRect(0, 0, w, h);
+
+    sCtx.strokeStyle = "rgba(56,189,248,0.10)";
+    sCtx.lineWidth = 1;
+    for (let g = 1; g < 5; g++) {
+      const py = (g / 5) * h;
+      sCtx.beginPath(); sCtx.moveTo(0, py); sCtx.lineTo(w, py); sCtx.stroke();
+    }
+
+    const drawCh = (arr, color, lw) => {
+      sCtx.strokeStyle = color;
+      sCtx.lineWidth = lw;
+      sCtx.beginPath();
+      for (let i = 0; i < SCOPE_LEN; i++) {
+        const idx = (scopeBuf.idx + i) % SCOPE_LEN;
+        const x = (i / (SCOPE_LEN - 1)) * w;
+        const y = h - (arr[idx] / 5.5) * (h - 10) - 5;
+        if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+      }
+      sCtx.stroke();
+    };
+    drawCh(scopeBuf.mFlush, "rgba(251,113,133,0.48)", 1.1);
+    drawCh(scopeBuf.fFlush, "rgba(56,189,248,0.48)", 1.1);
+    drawCh(scopeBuf.female, "#a78bfa", 1.8);
+    drawCh(scopeBuf.male, "#f59e0b", 1.9);
+  }
+
+  // =========================================================================
+  // 7. INPUT HANDLING (Keyboard + Mouse/Touch Buttons)
+  // =========================================================================
+  window.addEventListener("keydown", (e) => {
+    const k = e.code;
+    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(k)) e.preventDefault();
+    if (k === "KeyW" && p1.z === 0) p1.lane = Math.max(0, p1.lane - 1);
+    if (k === "KeyS" && p1.z === 0) p1.lane = Math.min(LANES - 1, p1.lane + 1);
+    if (k === "KeyA") p1.input.gas = true;
+    if (k === "KeyD" || k === "Space") p1.input.turbo = true;
+
+    if (!aiEnabled) {
+      if (k === "ArrowUp" && p2.z === 0) p2.lane = Math.max(0, p2.lane - 1);
+      if (k === "ArrowDown" && p2.z === 0) p2.lane = Math.min(LANES - 1, p2.lane + 1);
+      if (k === "ArrowLeft") p2.input.gas = true;
+      if (k === "ArrowRight") p2.input.turbo = true;
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    const k = e.code;
+    if (k === "KeyA") p1.input.gas = false;
+    if (k === "KeyD" || k === "Space") p1.input.turbo = false;
+    if (k === "ArrowLeft") p2.input.gas = false;
+    if (k === "ArrowRight") p2.input.turbo = false;
+  });
+
+  const bindHold = (id, fnDown, fnUp) => {
+    const el = document.getElementById(id);
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); fnDown(); });
+    el.addEventListener("pointerup", fnUp);
+    el.addEventListener("pointerleave", fnUp);
+    el.addEventListener("pointercancel", fnUp);
+  };
+  document.getElementById("p1Up").addEventListener("click", () => { if (p1.z === 0) p1.lane = Math.max(0, p1.lane - 1); });
+  document.getElementById("p1Down").addEventListener("click", () => { if (p1.z === 0) p1.lane = Math.min(LANES - 1, p1.lane + 1); });
+  bindHold("p1Gas", () => { p1.input.gas = true; }, () => { p1.input.gas = false; });
+  bindHold("p1Turbo", () => { p1.input.turbo = true; }, () => { p1.input.turbo = false; });
+
+  document.getElementById("p2Up").addEventListener("click", () => { if (!aiEnabled && p2.z === 0) p2.lane = Math.max(0, p2.lane - 1); });
+  document.getElementById("p2Down").addEventListener("click", () => { if (!aiEnabled && p2.z === 0) p2.lane = Math.min(LANES - 1, p2.lane + 1); });
+  bindHold("p2Gas", () => { if (!aiEnabled) p2.input.gas = true; }, () => { if (!aiEnabled) p2.input.gas = false; });
+  bindHold("p2Turbo", () => { if (!aiEnabled) p2.input.turbo = true; }, () => { if (!aiEnabled) p2.input.turbo = false; });
+
+  // UI Controls
+  document.getElementById("btnRestart").addEventListener("click", restartRace);
+  document.getElementById("btnAudio").addEventListener("click", toggleAudio);
+  document.getElementById("aiToggle").addEventListener("change", (e) => { aiEnabled = e.target.checked; });
+  document.getElementById("mateSlider").addEventListener("input", (e) => {
+    sim.mateGain = Number(e.target.value);
+    document.getElementById("mateVal").textContent = sim.mateGain.toFixed(2);
+  });
+  document.getElementById("droopSlider").addEventListener("input", (e) => {
+    sim.droopGain = Number(e.target.value);
+    document.getElementById("droopVal").textContent = sim.droopGain.toFixed(2);
+  });
+  document.getElementById("modeSelect").addEventListener("change", (e) => { sim.mode = e.target.value; });
+  document.getElementById("btnInjTM").addEventListener("click", () => {
+    sim.male.forEach(c => { c.burstTimer = 0.003; c.vCache = Math.max(c.vCache, 3.9); });
+  });
+  document.getElementById("btnInjND").addEventListener("click", () => {
+    sim.female.forEach(c => { c.burstTimer = 0.003; c.vCache = Math.max(c.vCache, 3.9); });
+  });
+
+  // =========================================================================
+  // 8. MAIN LOOP
+  // =========================================================================
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    if (!p1.finished || !p2.finished) raceTime += dt;
+
+    if (aiEnabled) updateAI(p2, dt);
+    stepAnalog(dt);
+    stepRacer(p1, dt);
+    stepRacer(p2, dt);
+
+    drawNES(ctxP1, p1, true);
+    drawNES(ctxP2, p2, false);
+    drawBridge();
+    drawScope();
+
+    const mins = String(Math.floor(raceTime / 60)).padStart(2, "0");
+    const secs = (raceTime % 60).toFixed(1).padStart(4, "0");
+    document.getElementById("raceTimer").textContent = `TIME ${mins}:${secs}`;
+    document.getElementById("p1LapBadge").textContent = p1.finished ? "FINISHED" : `LAP ${p1.lap}/${TOTAL_LAPS}`;
+    document.getElementById("p2LapBadge").textContent = p2.finished ? "FINISHED" : `LAP ${p2.lap}/${TOTAL_LAPS}`;
+    document.getElementById("mVdd").textContent = `${sim.vddRail.toFixed(2)} V`;
+    document.getElementById("mCoh").textContent = `${sim.coherencePct}%`;
+    document.getElementById("mFlush").textContent = String(sim.totalFlushes);
+    document.getElementById("mBridge").textContent = `${sim.lastBridgeMa.toFixed(2)} mA`;
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
