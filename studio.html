@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>TM-ND Schematic Studio — Coupled Harmonic RISC Computer Generator</title>
+<style>
+  :root {
+    --bg: #04070d;
+    --panel: rgba(8, 15, 27, 0.94);
+    --panel-2: rgba(11, 22, 38, 0.95);
+    --stroke: rgba(125, 211, 252, 0.22);
+    --stroke-strong: rgba(56, 189, 248, 0.45);
+    --ink: #e5f1fb;
+    --muted: #7c96b2;
+    --cyan: #38bdf8;
+    --ice: #bae6fd;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #0c182a 0%, #04070d 78%);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+
+  /* Studio Shell */
+  .studio {
+    display: grid;
+    grid-template-rows: 48px 1fr;
+    grid-template-columns: 290px 1fr 340px;
+    grid-template-areas:
+      "top top top"
+      "left main right";
+    width: 100vw; height: 100vh;
+  }
+  header.topbar {
+    grid-area: top;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 0 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--stroke);
+    z-index: 30;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 3px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+  }
+  .brand h1 { margin: 0; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ice); }
+  .brand span { font-size: 10px; color: var(--muted); font-family: ui-monospace, monospace; }
+
+  .mode-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tab-btn {
+    background: rgba(14, 28, 48, 0.85); color: var(--muted);
+    border: 1px solid rgba(125, 211, 252, 0.16); border-radius: 6px;
+    padding: 5px 10px; font-size: 10.5px; cursor: pointer; font-weight: 500;
+  }
+  .tab-btn:hover { color: var(--ink); border-color: var(--stroke-strong); }
+  .tab-btn.active {
+    background: rgba(56, 189, 248, 0.16); color: var(--ice);
+    border-color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.25);
+  }
+
+  aside.left-panel {
+    grid-area: left;
+    background: var(--panel);
+    border-right: 1px solid var(--stroke);
+    padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  }
+  main.main-stage {
+    grid-area: main; position: relative; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  aside.right-panel {
+    grid-area: right;
+    background: var(--panel);
+    border-left: 1px solid var(--stroke);
+    padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  }
+
+  .sec-title {
+    margin: 0 0 6px; font-size: 10px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--cyan); font-weight: 700;
+  }
+  .card {
+    background: var(--panel-2); border: 1px solid rgba(125, 211, 252, 0.15);
+    border-radius: 8px; padding: 8px 9px;
+  }
+  .param-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .param-field { display: flex; flex-direction: column; gap: 2px; }
+  .param-field label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  input, select, textarea {
+    background: #040913; color: var(--ink); border: 1px solid rgba(125, 211, 252, 0.22);
+    border-radius: 5px; padding: 4px 6px; font-size: 10.5px; font-family: ui-monospace, monospace;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cyan); }
+
+  button {
+    background: rgba(14, 28, 48, 0.92); color: var(--ink);
+    border: 1px solid var(--stroke); border-radius: 6px;
+    padding: 4px 8px; font-size: 10.5px; cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  button:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.96); }
+  button.active { border-color: var(--emerald); color: var(--emerald); }
+  button.accent { border-color: var(--cyan); color: var(--ice); background: rgba(56,189,248,0.14); }
+  button.warn { border-color: var(--rose); color: #fecdd3; }
+
+  .layer-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2.5px 0; font-size: 10.5px; cursor: pointer;
+  }
+  .layer-row input { width: auto; accent-color: var(--cyan); cursor: pointer; }
+  .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+  /* Schematic Viewport */
+  .view-wrap { position: relative; flex: 1; width: 100%; height: 100%; overflow: hidden; }
+  #viewport { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
+  #viewport:active { cursor: grabbing; }
+  .float-bar {
+    position: absolute; bottom: 10px; left: 10px; z-index: 15;
+    display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+    background: var(--panel); border: 1px solid var(--stroke); border-radius: 8px;
+    padding: 6px 8px; backdrop-filter: blur(10px);
+  }
+  .float-info {
+    position: absolute; top: 10px; left: 10px; z-index: 15;
+    background: var(--panel); border: 1px solid var(--stroke); border-radius: 8px;
+    padding: 6px 10px; font-size: 10.5px; color: var(--ice); max-width: 460px;
+    backdrop-filter: blur(10px);
+  }
+
+  /* Compiler & Emulator Views */
+  .tab-view { display: none; flex: 1; flex-direction: column; height: 100%; overflow: hidden; padding: 10px; gap: 8px; }
+  .tab-view.active { display: flex; }
+  .code-box {
+    flex: 1; width: 100%; resize: none; background: #03060c; color: #dbeafe;
+    border: 1px solid rgba(56, 189, 248, 0.24); border-radius: 8px; padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.45;
+  }
+  .erc-list { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; max-height: 190px; }
+  .erc-item {
+    border-radius: 6px; padding: 6px 8px; font-size: 10.5px; font-family: ui-monospace, monospace;
+    border: 1px solid rgba(125,211,252,0.16); background: rgba(10,20,35,0.85);
+  }
+  .erc-pass { border-color: rgba(52,211,153,0.45); color: #a7f3d0; }
+  .erc-warn { border-color: rgba(245,158,11,0.55); color: #fde68a; }
+  .erc-err  { border-color: rgba(251,113,133,0.65); color: #fecdd3; }
+
+  .bom-table { width: 100%; border-collapse: collapse; font-size: 10.5px; font-family: ui-monospace, monospace; }
+  .bom-table th, .bom-table td { border-bottom: 1px solid rgba(125,211,252,0.14); padding: 5px 6px; text-align: left; }
+  .bom-table th { color: var(--cyan); font-size: 9.5px; text-transform: uppercase; }
+
+  /* Emulator Layout */
+  .emu-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 8px; flex: 1; min-height: 0; }
+  .emu-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+  .gpr-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; font-family: ui-monospace, monospace; font-size: 9.5px; }
+  .gpr-cell {
+    background: #040913; border: 1px solid rgba(125,211,252,0.14); border-radius: 4px;
+    padding: 3px 5px; display: flex; justify-content: space-between;
+  }
+  .gpr-cell .rn { color: var(--cyan); font-weight: 600; }
+  .asm-list {
+    background: #03060c; border: 1px solid rgba(125,211,252,0.16); border-radius: 6px;
+    padding: 6px; max-height: 170px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 10.5px;
+  }
+  .asm-line { display: flex; gap: 8px; padding: 2px 5px; border-radius: 3px; cursor: pointer; }
+  .asm-line.pc { background: rgba(56,189,248,0.24); color: #fff; font-weight: 600; }
+  .tile-grid {
+    display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px;
+    background: #020409; border: 1px solid rgba(56,189,248,0.25); border-radius: 6px; padding: 6px;
+  }
+  .tile-cell { aspect-ratio: 1; border-radius: 2px; border: 1px solid rgba(255,255,255,0.04); }
+  .mem-grid {
+    display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px;
+    font-family: ui-monospace, monospace; font-size: 9px;
+  }
+  .mem-byte { background: #040913; border: 1px solid rgba(125,211,252,0.12); border-radius: 2px; padding: 2px; text-align: center; }
+
+  /* Right Telemetry */
+  #scopeCanvas, #cellCanvas {
+    display: block; width: 100%; background: #03060b;
+    border: 1px solid rgba(56,189,248,0.2); border-radius: 6px;
+  }
+  #scopeCanvas { height: 96px; }
+  #cellCanvas { height: 185px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; font-variant-numeric: tabular-nums; }
+  .kpi { background: #050c18; border: 1px solid rgba(125,211,252,0.14); border-radius: 5px; padding: 5px 6px; }
+  .kpi .k { font-size: 8.5px; color: var(--muted); display: block; text-transform: uppercase; }
+  .kpi .v { font-size: 11px; font-weight: 700; color: var(--ice); }
+
+  .toast {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 80;
+    background: rgba(8, 25, 45, 0.97); border: 1px solid var(--cyan); color: var(--ice);
+    padding: 5px 14px; border-radius: 999px; font-size: 11px; display: none;
+  }
+
+  @media (max-width: 1080px) {
+    .studio {
+      grid-template-rows: auto 1fr auto;
+      grid-template-columns: 1fr;
+      grid-template-areas: "top" "main" "right";
+      overflow-y: auto; height: auto; min-height: 100vh;
+    }
+    aside.left-panel { display: none; }
+    main.main-stage { min-height: 58vh; }
+    .emu-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<div class="studio">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <h1>TM-ND Schematic Studio</h1>
+      <span id="headerSpec">72×72 • LIF+RISC64</span>
+    </div>
+    <div class="mode-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="schematic">1. Schematic SVG</button>
+      <button class="tab-btn" data-tab="spice">2. SPICE (.cir)</button>
+      <button class="tab-btn" data-tab="verilog">3. Verilog RTL (.v)</button>
+      <button class="tab-btn" data-tab="pinout">4. Pinout &amp; Map</button>
+      <button class="tab-btn" data-tab="bom">5. BOM &amp; ERC</button>
+      <button class="tab-btn" data-tab="emu">6. Live Computer</button>
+    </div>
+    <div class="flex gap-1.5 items-center">
+      <button id="btnCompileAll" class="accent">Compile All</button>
+      <button id="btnDownloadActive">Download</button>
+    </div>
+  </header>
+
+  <!-- Left Parameter & Layer Inspector -->
+  <aside class="left-panel">
+    <div class="card">
+      <div class="sec-title">Architecture Presets</div>
+      <div class="flex flex-col gap-1.5">
+        <select id="presetSelect">
+          <option value="coupled_soc">Coupled RISC SoC (72×72)</option>
+          <option value="mixed_lif">Mixed-Signal LIF Computer</option>
+          <option value="minimal_bringup">Minimal Bring-Up Board</option>
+        </select>
+        <div class="flex gap-1.5">
+          <button id="btnApplyPreset" class="flex-1 accent">Apply Preset</button>
+          <button id="btnResetParams">Defaults</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Schematic Parameters</div>
+      <div class="param-grid">
+        <div class="param-field"><label>Lanes (N)</label><input id="pLanes" type="number" min="24" max="120" step="6" value="72"/></div>
+        <div class="param-field"><label>Core Cols</label><input id="pCols" type="number" min="4" max="18" value="12"/></div>
+        <div class="param-field"><label>Core Rows</label><input id="pRows" type="number" min="2" max="12" value="6"/></div>
+        <div class="param-field"><label>VREF (V)</label><input id="pVref" type="number" min="1.8" max="12" step="0.1" value="5.0"/></div>
+        <div class="param-field"><label>VTH (V)</label><input id="pVth" type="number" min="1.0" max="9" step="0.1" value="3.6"/></div>
+        <div class="param-field"><label>Cbin (nF)</label><input id="pCbin" type="number" min="10" max="2000" step="10" value="470"/></div>
+        <div class="param-field"><label>Dither (Hz)</label><input id="pDith" type="number" min="50" max="2000" step="10" value="330"/></div>
+        <div class="param-field"><label>LFO (Hz)</label><input id="pLfo" type="number" min="20" max="1000" step="10" value="100"/></div>
+        <div class="param-field"><label>RAM (KB)</label><input id="pRamKb" type="number" min="4" max="512" step="4" value="64"/></div>
+        <div class="param-field"><label>MMIO Base</label><input id="pMmio" type="text" value="0x10000000"/></div>
+      </div>
+      <button id="btnRegen" class="w-full mt-2 accent">Regenerate &amp; Compile</button>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Layer Visibility</div>
+      <label class="layer-row"><span><span class="swatch" style="background:#f59e0b"></span>TM Core Matrix</span><input type="checkbox" checked data-layer="layer-tm"/></label>
+      <label class="layer-row"><span><span class="swatch" style="background:#fb7185"></span>Row Flush Buses</span><input type="checkbox" checked data-layer="layer-flush"/></label>
+      <label class="layer-row"><span><span class="swatch" style="background:#38bdf8"></span>Mating Bridges</span><input type="checkbox" checked data-layer="layer-bridges"/></label>
+      <label class="layer-row"><span><span class="swatch" style="background:#a78bfa"></span>ND Polar Ring</span><input type="checkbox" checked data-layer="layer-nd"/></label>
+      <label class="layer-row"><span><span class="swatch" style="background:#34d399"></span>Uncore &amp; Peripherals</span><input type="checkbox" checked data-layer="layer-periph"/></label>
+      <label class="layer-row"><span><span class="swatch" style="background:#e2eef8"></span>CAD Labels</span><input type="checkbox" checked data-layer="layer-labels"/></label>
+    </div>
+  </aside>
+
+  <!-- Center Main Stage -->
+  <main class="main-stage">
+    <!-- Tab 1: Interactive Schematic SVG -->
+    <section id="view-schematic" class="tab-view active p-0">
+      <div class="view-wrap">
+        <div class="float-info" id="inspectReadout">
+          <strong>Selected:</strong> Pair 00 (T00 ↔ S00) • Click any core cell, ring wedge, or peripheral macro to inspect.
+        </div>
+        <svg id="viewport" xmlns="http://www.w3.org/2000/svg" viewBox="-1480 -1160 2960 2320">
+          <defs>
+            <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+              <path d="M 100 0 L 0 0 0 100" fill="none" stroke="rgba(56,189,248,0.06)" stroke-width="1"/>
+              <path d="M 50 0 L 50 100 M 0 50 L 100 50" fill="none" stroke="rgba(56,189,248,0.03)" stroke-width="0.6"/>
+            </pattern>
+            <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(56,189,248,0.34)"/>
+              <stop offset="60%" stop-color="rgba(167,139,250,0.12)"/>
+              <stop offset="100%" stop-color="rgba(4,7,13,0)"/>
+            </radialGradient>
+            <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <g id="scene">
+            <rect x="-3600" y="-3000" width="7200" height="6000" fill="url(#grid)"/>
+            <circle cx="0" cy="0" r="1030" fill="#050b16" stroke="#1e3a5f" stroke-width="5"/>
+            <circle cx="0" cy="0" r="650" fill="url(#coreGlow)"/>
+            <g id="layer-periph"></g>
+            <g id="layer-nd"></g>
+            <g id="layer-bridges"></g>
+            <g id="layer-tm"></g>
+            <g id="layer-flush"></g>
+            <g id="layer-labels"></g>
+          </g>
+        </svg>
+        <div class="float-bar">
+          <button id="btnRunSim" class="active">❚❚ Pause</button>
+          <button id="btnDropT" class="warn">TM Drop (♂)</button>
+          <button id="btnBurstS">ND Burst (♀)</button>
+          <button id="btnZIn">+</button>
+          <button id="btnZOut">−</button>
+          <button id="btnZFit">Fit</button>
+          <span class="text-[10px] text-slate-400 font-mono" id="zoomPct">100%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: SPICE Netlist -->
+    <section id="view-spice" class="tab-view">
+      <div class="flex items-center justify-between gap-2">
+        <span class="sec-title m-0">Generated SPICE Netlist (.cir) — LIF Cell + Rail Droop + Bridge Coupling</span>
+        <button id="btnCopySpice">Copy .cir</button>
+      </div>
+      <textarea id="spiceOut" class="code-box" readonly></textarea>
+    </section>
+
+    <!-- Tab 3: Verilog RTL -->
+    <section id="view-verilog" class="tab-view">
+      <div class="flex items-center justify-between gap-2">
+        <span class="sec-title m-0">Generated Verilog RTL (.v) — RISC64 Core + Arbiter + UART/GPIO/Tile MMIO</span>
+        <button id="btnCopyVerilog">Copy .v</button>
+      </div>
+      <textarea id="verilogOut" class="code-box" readonly></textarea>
+    </section>
+
+    <!-- Tab 4: Pinout & Memory Map -->
+    <section id="view-pinout" class="tab-view">
+      <div class="flex items-center justify-between gap-2">
+        <span class="sec-title m-0">Memory Map &amp; Pinout (JSON / Markdown)</span>
+        <div class="flex gap-1.5">
+          <button id="btnPinJson" class="accent">JSON</button>
+          <button id="btnPinMd">Markdown</button>
+          <button id="btnCopyPin">Copy</button>
+        </div>
+      </div>
+      <textarea id="pinoutOut" class="code-box" readonly></textarea>
+    </section>
+
+    <!-- Tab 5: BOM & ERC -->
+    <section id="view-bom" class="tab-view">
+      <div class="flex items-center justify-between">
+        <span class="sec-title m-0">Electrical Rules Check (ERC)</span>
+        <span id="ercSummary" class="text-[10.5px] font-mono text-emerald-300">0 ERR / 0 WARN</span>
+      </div>
+      <div id="ercList" class="erc-list"></div>
+      <div class="sec-title mt-1">Bill of Materials (BOM)</div>
+      <div class="overflow-y-auto flex-1 bg-[#03060c] border border-sky-500/20 rounded-lg p-2">
+        <table class="bom-table" id="bomTable">
+          <thead><tr><th>Ref</th><th>Value / Spec</th><th>Qty</th><th>Role</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 6: Live Working Computer Emulator -->
+    <section id="view-emu" class="tab-view">
+      <div class="flex flex-wrap items-center gap-1.5 bg-[#08101d] border border-sky-500/20 rounded-lg p-2">
+        <select id="progSelect" class="w-44">
+          <option value="hello">Hello UART</option>
+          <option value="fib">Fibonacci</option>
+          <option value="wave">Tile Wave</option>
+          <option value="stress">LIF Stress Test</option>
+        </select>
+        <button id="btnLoadProg" class="accent">Load</button>
+        <button id="btnStepCpu">Step</button>
+        <button id="btnRunCpu" class="active">Run CPU</button>
+        <button id="btnResetCpu">Reset CPU</button>
+        <span class="ml-auto text-[10px] font-mono text-sky-300" id="cpuMeta">PC:0x00 • CYC:0 • NZCV:0000</span>
+      </div>
+
+      <div class="emu-grid">
+        <div class="emu-col">
+          <div class="card">
+            <div class="sec-title">RISC64 Registers (X0–X30, SP)</div>
+            <div id="gprGrid" class="gpr-grid"></div>
+          </div>
+          <div class="card">
+            <div class="sec-title">Program Disassembly (click line to set PC)</div>
+            <div id="asmList" class="asm-list"></div>
+          </div>
+          <div class="card flex-1">
+            <div class="sec-title">RAM Window (0x00–0xFF)</div>
+            <div id="memGrid" class="mem-grid"></div>
+          </div>
+        </div>
+
+        <div class="emu-col">
+          <div class="card">
+            <div class="sec-title">UART Console (MMIO +0x00)</div>
+            <pre id="uartConsole" class="m-0 bg-[#03060c] border border-sky-500/20 rounded p-2 font-mono text-[10.5px] text-emerald-300 h-24 overflow-y-auto whitespace-pre-wrap"></pre>
+          </div>
+          <div class="card">
+            <div class="sec-title">16×16 Framebuffer / Tile MMIO (+0x20)</div>
+            <div id="tileGrid" class="tile-grid"></div>
+          </div>
+          <div class="card">
+            <div class="flex items-center justify-between">
+              <span class="sec-title m-0">LIF Coupling Controls</span>
+              <button id="btnInjectStress" class="warn">Inject Droop</button>
+            </div>
+            <div class="text-[10px] text-slate-400 font-mono mt-1" id="emuCouplingStat">
+              Bridge coupling active: flushes modulate VDD_RAIL &amp; coherence.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Right Telemetry & Cell Inspector -->
+  <aside class="right-panel">
+    <div class="card">
+      <div class="sec-title">Coupled Oscilloscope — <span id="scopePairLabel">Pair 00</span></div>
+      <div class="flex gap-1.5 mb-1.5">
+        <select id="pairSelect" class="flex-1"></select>
+        <label class="text-[9.5px] text-slate-400 flex items-center gap-1">Mate
+          <input id="mateSlider" type="range" min="0" max="1" step="0.05" value="0.58" class="w-14"/>
+        </label>
+      </div>
+      <canvas id="scopeCanvas" width="310" height="96"></canvas>
+      <div class="kpi-grid mt-1.5">
+        <div class="kpi"><span class="k" style="color:#f59e0b">T_CACHE</span><span class="v" id="kTCache">0.00V</span></div>
+        <div class="kpi"><span class="k" style="color:#a78bfa">S_CACHE</span><span class="v" id="kSCache">0.00V</span></div>
+        <div class="kpi"><span class="k" style="color:#fb7185">BRIDGE I</span><span class="v" id="kBridge">0.0mA</span></div>
+        <div class="kpi"><span class="k" style="color:#38bdf8">COHERENCE</span><span class="v" id="kCoh">0%</span></div>
+        <div class="kpi"><span class="k" style="color:#34d399">VDD_RAIL</span><span class="v" id="kVdd">5.00V</span></div>
+        <div class="kpi"><span class="k" style="color:#bae6fd">FLUSHES</span><span class="v" id="kFlush">0</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Analog LIF Cell Schematic</div>
+      <canvas id="cellCanvas" width="310" height="185"></canvas>
+      <div class="text-[9.5px] text-slate-400 font-mono mt-1" id="cellReadout">
+        Ufl: IDLE • Ualu: LOW • Mfl: OFF
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Quick Artifact Actions</div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button id="btnQuickCir">.cir SPICE</button>
+        <button id="btnQuickV">.v Verilog</button>
+        <button id="btnQuickJson">Map JSON</button>
+        <button id="btnQuickErc">ERC Report</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const svgEl = (tag, attrs = {}, parent = null) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+
+  const toastEl = document.getElementById("toast");
+  let toastTimer = null;
+  const toast = (msg) => {
+    toastEl.textContent = msg;
+    toastEl.style.display = "block";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.style.display = "none"; }, 2000);
+  };
+
+  // =========================================================================
+  // 1. STUDIO PARAMETERS & PRESETS
+  // =========================================================================
+  const DEFAULTS = {
+    preset: "coupled_soc",
+    lanes: 72, cols: 12, rows: 6,
+    vref: 5.0, vth: 3.6, cbinNf: 470,
+    dithHz: 330, lfoHz: 100, ramKb: 64, mmioBase: "0x10000000"
+  };
+
+  const PRESETS = {
+    coupled_soc: { ...DEFAULTS, preset: "coupled_soc", lanes: 72, cols: 12, rows: 6, vref: 5.0, vth: 3.6, cbinNf: 470, ramKb: 64 },
+    mixed_lif:   { ...DEFAULTS, preset: "mixed_lif",   lanes: 72, cols: 12, rows: 6, vref: 5.0, vth: 3.2, cbinNf: 680, dithHz: 420, lfoHz: 140, ramKb: 32 },
+    minimal_bringup: { ...DEFAULTS, preset: "minimal_bringup", lanes: 36, cols: 6, rows: 6, vref: 3.3, vth: 2.3, cbinNf: 220, dithHz: 200, lfoHz: 80, ramKb: 16 }
+  };
+
+  const cfg = { ...DEFAULTS };
+  const TWO_PI = Math.PI * 2;
+  const PHYS = {
+    V25: 2.5, Rd: 100.0, Cd: 10e-6, Rinj: 300.0,
+    Rlk: 22000.0, Ralu: 2000.0, Rdmp: 100.0, Rin: 10000.0, Rhys: 100000.0,
+    Vf: 0.65, pulsePeriod: 0.001
+  };
+
+  // =========================================================================
+  // 2. COUPLED LIF ANALOG SIMULATION STATE
+  // =========================================================================
+  const makeBank = (n, phaseOffset, dutyShift) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: i,
+      phase: (i / n) * TWO_PI + phaseOffset,
+      dutyOffset: (i * 0.00017 + dutyShift) % PHYS.pulsePeriod,
+      vCache: ((i * 3) % 7) * 0.25,
+      vShard: 0, vAluGate: 0, vCmpP: 0,
+      flushing: false, burstTimer: 0, flash: 0
+    }));
+
+  const sim = {
+    running: true, cpuRunning: true,
+    t: 0, vddRail: 5.0, droopV: 0, vThEff: 3.6,
+    mateGain: 0.58, selected: 0, totalFlushes: 0,
+    syncWindow: [], coherencePct: 0, lastBridgeMa: 0,
+    male: makeBank(72, 0, 0),
+    female: makeBank(72, Math.PI / 6, 0.00035)
+  };
+
+  const SCOPE_LEN = 200;
+  const scope = {
+    m: new Float32Array(SCOPE_LEN),
+    f: new Float32Array(SCOPE_LEN),
+    mf: new Float32Array(SCOPE_LEN),
+    ff: new Float32Array(SCOPE_LEN),
+    idx: 0
+  };
+
+  // =========================================================================
+  // 3. LIVE RISC64 COMPUTER EMULATOR
+  // =========================================================================
+  const PROGS = {
+    hello: [
+      "MOVZ X0, 72", "STR X0, [0x10000000]",
+      "MOVZ X0, 101", "STR X0, [0x10000000]",
+      "MOVZ X0, 108", "STR X0, [0x10000000]",
+      "MOVZ X0, 111", "STR X0, [0x10000000]",
+      "MOVZ X0, 10", "STR X0, [0x10000000]",
+      "MOVZ X1, 0x7F", "STR X1, [0x10000020]", "NOP"
+    ],
+    fib: [
+      "MOVZ X0, 1", "MOVZ X1, 1", "MOVZ X2, 12",
+      "STR X0, [0x00]", "STR X0, [0x10000020]",
+      "ADD X3, X0, X1", "MOV X0, X1", "MOV X1, X3",
+      "SUB X2, X2, 1", "CMP X2, 0", "B.NE 3", "NOP"
+    ],
+    wave: [
+      "ADD X0, X0, 1", "MOV X1, X0", "AND X1, X1, 15",
+      "STR X1, [0x10000020]", "ADD X2, X2, 3",
+      "STR X2, [0x10000028]", "B 0"
+    ],
+    stress: [
+      "MOVZ X0, 9", "BURST X0", "ADD X1, X1, 1",
+      "STR X1, [0x10000000]", "CMP X1, 8", "B.NE 0", "NOP"
+    ]
+  };
+
+  const cpu = {
+    x: new BigInt64Array(32), // X0..X30, X31/SP
+    pc: 0, cycles: 0,
+    nzcv: { N: 0, Z: 0, C: 0, V: 0 },
+    ram: new Uint8Array(256),
+    tiles: new Uint8Array(256),
+    uart: "",
+    program: [...PROGS.hello],
+    accum: 0
+  };
+
+  function injectBurst(seed, isFlush) {
+    const n = sim.male.length;
+    const base = (Number(seed) * 5) % n;
+    for (let k = 0; k < Math.min(10, n); k++) {
+      const i = (base + k) % n;
+      sim.male[i].burstTimer = 0.0024;
+      sim.female[i].burstTimer = 0.0018;
+    }
+    if (isFlush) {
+      sim.droopV = Math.min(1.5, sim.droopV + 0.16);
+      sim.totalFlushes++;
+    }
+  }
+
+  function parseImm(tok) {
+    tok = (tok || "0").trim().replace(/^#/, "");
+    return tok.startsWith("0x") || tok.startsWith("0X") ? BigInt.asIntN(64, BigInt(tok)) : BigInt.asIntN(64, BigInt(tok));
+  }
+  function parseReg(tok) {
+    tok = (tok || "X0").trim().toUpperCase();
+    if (tok === "SP" || tok === "XZR") return 31;
+    if (tok.startsWith("X")) return Math.max(0, Math.min(31, parseInt(tok.slice(1), 10) || 0));
+    return 0;
+  }
+  function setNZ(v) {
+    const u = BigInt.asUintN(64, v);
+    cpu.nzcv.N = (u >> 63n) & 1n ? 1 : 0;
+    cpu.nzcv.Z = u === 0n ? 1 : 0;
+  }
+
+  function stepCpu(line) {
+    if (!line) return;
+    const parts = line.split(";")[0].trim().replace(/,/g, " ").split(/\s+/);
+    const op = (parts[0] || "").toUpperCase();
+    cpu.cycles++;
+    let branched = false;
+    const mmioBase = Number(BigInt(cfg.mmioBase || "0x10000000") & 0xffffffffn);
+
+    if (op === "MOVZ") {
+      cpu.x[parseReg(parts[1])] = BigInt.asIntN(64, BigInt.asUintN(16, parseImm(parts[2])));
+    } else if (op === "MOV") {
+      cpu.x[parseReg(parts[1])] = cpu.x[parseReg(parts[2])];
+    } else if (op === "ADD") {
+      const rd = parseReg(parts[1]), rn = parseReg(parts[2]);
+      const op2 = parts[3] && /^(X|SP)/i.test(parts[3]) ? cpu.x[parseReg(parts[3])] : parseImm(parts[3]);
+      const r = BigInt.asIntN(64, cpu.x[rn] + op2);
+      cpu.x[rd] = r; setNZ(r);
+    } else if (op === "SUB") {
+      const rd = parseReg(parts[1]), rn = parseReg(parts[2]);
+      const op2 = parts[3] && /^(X|SP)/i.test(parts[3]) ? cpu.x[parseReg(parts[3])] : parseImm(parts[3]);
+      const r = BigInt.asIntN(64, cpu.x[rn] - op2);
+      cpu.x[rd] = r; setNZ(r);
+    } else if (op === "AND") {
+      const r = BigInt.asIntN(64, cpu.x[parseReg(parts[2])] & cpu.x[parseReg(parts[3])]);
+      cpu.x[parseReg(parts[1])] = r; setNZ(r);
+    } else if (op === "CMP") {
+      const diff = BigInt.asIntN(64, cpu.x[parseReg(parts[1])] - parseImm(parts[2]));
+      cpu.nzcv.Z = diff === 0n ? 1 : 0;
+      cpu.nzcv.N = (BigInt.asUintN(64, diff) >> 63n) & 1n ? 1 : 0;
+    } else if (op === "STR") {
+      const rt = parseReg(parts[1]);
+      const addr = Number(BigInt.asUintN(64, parseImm((parts[2] || "[0]").replace(/[\[\]]/g, ""))));
+      const val = Number(BigInt.asUintN(8, cpu.x[rt]));
+      if (addr === mmioBase) {
+        cpu.uart = (cpu.uart + (val === 10 ? "\n" : (val >= 32 && val < 127 ? String.fromCharCode(val) : "#"))).slice(-240);
+      } else if (addr >= mmioBase + 0x20 && addr < mmioBase + 0x120) {
+        const off = (addr - (mmioBase + 0x20)) & 255;
+        for (let k = 0; k < 16; k++) cpu.tiles[(off + k) & 255] = (val * 17 + k * 19) & 255;
+      } else {
+        cpu.ram[addr & 255] = val;
+      }
+      injectBurst(addr, false);
+    } else if (op === "BURST") {
+      injectBurst(cpu.x[parseReg(parts[1])], true);
+    } else if (op === "B") {
+      cpu.pc = Number(parseImm(parts[1])) % Math.max(1, cpu.program.length); branched = true;
+    } else if (op === "B.NE") {
+      if (!cpu.nzcv.Z) { cpu.pc = Number(parseImm(parts[1])) % Math.max(1, cpu.program.length); branched = true; }
+    }
+    if (!branched) cpu.pc = (cpu.pc + 1) % Math.max(1, cpu.program.length);
+  }
+
+  function resetCpu(key = null) {
+    cpu.x.fill(0n); cpu.x[31] = 0xf0n; cpu.pc = 0; cpu.cycles = 0;
+    cpu.nzcv = { N: 0, Z: 0, C: 0, V: 0 };
+    cpu.ram.fill(0); cpu.tiles.fill(0); cpu.uart = "";
+    if (key && PROGS[key]) cpu.program = [...PROGS[key]];
+    renderEmulator();
+  }
+  resetCpu("hello");
+
+  // =========================================================================
+  // 4. ARTIFACT COMPILER (SPICE, VERILOG, PINOUT, BOM & ERC)
+  // =========================================================================
+  const artifacts = { spice: "", verilog: "", pinJson: "", pinMd: "", pinMode: "json", bom: [], erc: [] };
+
+  function compileArtifacts() {
+    const n = cfg.lanes, cbinF = (cfg.cbinNf * 1e-9).toExponential(2);
+    const mmio = cfg.mmioBase || "0x10000000";
+
+    artifacts.spice = `* TM-ND-${n} Coupled Harmonic LIF Cell + Rail Droop + Bridge Netlist
+* Generated by TM-ND Schematic Studio
+.PARAM VREF=${cfg.vref} VTH=${cfg.vth} F_DITH=${cfg.dithHz} F_LFO=${cfg.lfoHz}
+
+.SUBCKT LIF_CELL VDD_RAIL V_SHARD V_CACHE BUS_FLUSH V_ALU_GATE GND
+Rinj V_SHARD N_DIODE 300
+Dinj N_DIODE V_CACHE D_SCHOTTKY
+Cbin V_CACHE GND ${cbinF}
+Rlk  V_CACHE GND 22k
+Ralu V_CACHE N_ALU 2k
+Malu N_ALU V_ALU_GATE GND GND NMOS W=50u L=200n
+Rin  BUS_FLUSH CMP_P 10k
+Rhys V_CACHE CMP_P 100k
+Ufl  CMP_P VTH BUS_FLUSH CMP_IDEAL
+Rdmp V_CACHE N_DMP 100
+Mfl  N_DMP BUS_FLUSH GND GND NMOS W=100u L=200n
+Dclp V_CACHE VDD_RAIL D_SCHOTTKY
+.ENDS LIF_CELL
+
+V_RAW VDD_RAW GND DC ${cfg.vref} AC 0.25 SIN(0 0.25 ${cfg.dithHz})
+Rd VDD_RAW VDD_RAIL 100
+Cd VDD_RAIL GND 10u
+
+X_TM0 VDD_RAIL SH_T0 C_T0 FL_T0 ALU_T0 GND LIF_CELL
+X_ND0 VDD_RAIL SH_S0 C_S0 FL_S0 ALU_S0 GND LIF_CELL
+R_BRIDGE_T_S C_T0 C_S0 1.8k
+.MODEL D_SCHOTTKY D(IS=1e-9 N=1.05 VJ=0.65)
+.MODEL CMP_IDEAL SW(VT=${cfg.vth} VH=0.15 RON=10 ROFF=1e7)
+.END`;
+
+    artifacts.verilog = `// Auto-generated TM-ND-${n} RISC64 + Coupled LIF Arbiter RTL
+\`timescale 1ns/1ps
+module tm_nd_soc #(
+  parameter integer LANES = ${n},
+  parameter [31:0] MMIO_BASE = 32'h${mmio.replace(/^0x/i, "")}
+)(
+  input  wire        clk,
+  input  wire        rst_n,
+  input  wire [LANES-1:0] lif_flush_tm,
+  input  wire [LANES-1:0] lif_flush_nd,
+  output wire [LANES-1:0] lif_shard_trig,
+  output reg  [7:0]  uart_tx_data,
+  output reg         uart_tx_valid,
+  output reg  [31:0] gpio_out,
+  output reg  [31:0] droop_irq_count
+);
+  reg [63:0] gpr [0:31];
+  reg [31:0] pc;
+  wire any_flush = |lif_flush_tm | |lif_flush_nd;
+
+  assign lif_shard_trig = {LANES{uart_tx_valid}} | lif_flush_nd;
+
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      pc <= 32'd0;
+      uart_tx_data <= 8'd0;
+      uart_tx_valid <= 1'b0;
+      gpio_out <= 32'd0;
+      droop_irq_count <= 32'd0;
+    end else begin
+      uart_tx_valid <= 1'b0;
+      if (any_flush) droop_irq_count <= droop_irq_count + 32'd1;
+      pc <= pc + 32'd4;
+    end
+  end
+endmodule`;
+
+    const pinObj = {
+      studio: "TM-ND Schematic Studio",
+      preset: cfg.preset,
+      lanes: n,
+      core_matrix: { cols: cfg.cols, rows: cfg.rows, cells: cfg.cols * cfg.rows },
+      analog: { vref_v: cfg.vref, vth_v: cfg.vth, cbin_nf: cfg.cbinNf, dither_hz: cfg.dithHz, lfo_hz: cfg.lfoHz },
+      memory_map: {
+        ram_bytes: cfg.ramKb * 1024,
+        mmio_base: mmio,
+        uart_tx: mmio,
+        tile_fb: "0x" + (Number(BigInt(mmio) + 0x20n)).toString(16)
+      },
+      bridge_lanes: Array.from({ length: Math.min(8, n) }, (_, i) => ({ pair: i, tm: `T${i}`, nd: `S${i}`, coupling: "1.8k_ohm" }))
+    };
+    artifacts.pinJson = JSON.stringify(pinObj, null, 2);
+    artifacts.pinMd = [
+      `# TM-ND-${n} Memory Map & Pinout`,
+      `- **Core Matrix:** ${cfg.cols}×${cfg.rows} (${cfg.cols * cfg.rows} wells)`,
+      `- **Analog Rail:** VREF=${cfg.vref}V, VTH=${cfg.vth}V, Cbin=${cfg.cbinNf}nF`,
+      `- **RAM:** ${cfg.ramKb} KB`,
+      `- **MMIO Base:** \`${mmio}\` (UART TX @ +0x00, Tile FB @ +0x20)`
+    ].join("\n");
+
+    artifacts.bom = [
+      { ref: "U_CORE", val: `TM-ND-${n} Coupled Matrix`, qty: 1, role: "Core + Polar Ring" },
+      { ref: "Cbin", val: `${cfg.cbinNf} nF NP0`, qty: n * 2, role: "Charge-bucket storage" },
+      { ref: "Rinj", val: "300 Ω 1%", qty: n * 2, role: "Shard injection limit" },
+      { ref: "Rlk", val: "22 kΩ 1%", qty: n * 2, role: "Passive leak path" },
+      { ref: "Ufl", val: `Dual Cmp (${cfg.vth}V)`, qty: n * 2, role: "Hysteretic flush trigger" },
+      { ref: "Cd", val: "10 µF X7R", qty: 4, role: "VDD_RAIL decoupling" }
+    ];
+
+    const erc = [];
+    if (cfg.vth >= cfg.vref - 0.65) erc.push({ cls: "erc-err", txt: `ERR: VTH (${cfg.vth}V) is too close to VREF-Vf (${(cfg.vref - 0.65).toFixed(2)}V) — flush may stall.` });
+    else erc.push({ cls: "erc-pass", txt: `PASS: Threshold margin OK (VREF-Vf=${(cfg.vref - 0.65).toFixed(2)}V > VTH=${cfg.vth}V).` });
+    if (cfg.cols * cfg.rows !== n) erc.push({ cls: "erc-warn", txt: `WARN: Grid ${cfg.cols}×${cfg.rows}=${cfg.cols * cfg.rows} != LANES (${n}); auto-mapped modulo ${n}.` });
+    else erc.push({ cls: "erc-pass", txt: `PASS: 1-to-1 grid/lane parity (${n} mated pairs).` });
+    if (cfg.cbinNf < 100) erc.push({ cls: "erc-warn", txt: `WARN: Cbin=${cfg.cbinNf}nF may increase comparator chatter.` });
+    else erc.push({ cls: "erc-pass", txt: `PASS: Cbin=${cfg.cbinNf}nF within stable integration window.` });
+    artifacts.erc = erc;
+
+    document.getElementById("spiceOut").value = artifacts.spice;
+    document.getElementById("verilogOut").value = artifacts.verilog;
+    document.getElementById("pinoutOut").value = artifacts.pinMode === "json" ? artifacts.pinJson : artifacts.pinMd;
+    document.getElementById("headerSpec").textContent = `${n}×${n} • ${cfg.ramKb}KB • ${cfg.vref}V`;
+
+    const errs = erc.filter(e => e.cls === "erc-err").length;
+    const warns = erc.filter(e => e.cls === "erc-warn").length;
+    document.getElementById("ercSummary").textContent = `${errs} ERR / ${warns} WARN`;
+    document.getElementById("ercList").innerHTML = erc.map(e => `<div class="erc-item ${e.cls}">${e.txt}</div>`).join("");
+    document.querySelector("#bomTable tbody").innerHTML = artifacts.bom.map(b =>
+      `<tr><td>${b.ref}</td><td>${b.val}</td><td>${b.qty}</td><td>${b.role}</td></tr>`
+    ).join("");
+  }
+
+  // =========================================================================
+  // 5. SCHEMATIC SVG GENERATOR & PAN/ZOOM
+  // =========================================================================
+  const viewport = document.getElementById("viewport");
+  const gPeriph = document.getElementById("layer-periph");
+  const gNd = document.getElementById("layer-nd");
+  const gBridges = document.getElementById("layer-bridges");
+  const gTm = document.getElementById("layer-tm");
+  const gFlush = document.getElementById("layer-flush");
+  const gLabels = document.getElementById("layer-labels");
+
+  let view = { x: -1480, y: -1160, w: 2960, h: 2320 };
+  let ndWedges = [], bridgeLines = [], tmBars = [], tmFrames = [], rowLines = [], cellPos = [];
+
+  function applyView() {
+    viewport.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+    document.getElementById("zoomPct").textContent = `${Math.round((2960 / view.w) * 100)}%`;
+  }
+
+  function rebuildSchematic() {
+    const n = cfg.lanes, cols = cfg.cols, rows = cfg.rows;
+    sim.male = makeBank(n, 0, 0);
+    sim.female = makeBank(n, Math.PI / 6, 0.00035);
+    sim.selected = 0;
+
+    const pairSel = document.getElementById("pairSelect");
+    pairSel.innerHTML = Array.from({ length: n }, (_, i) =>
+      `<option value="${i}">Pair ${String(i).padStart(2, "0")} (T${i}↔S${i})</option>`
+    ).join("");
+
+    [gPeriph, gNd, gBridges, gTm, gFlush, gLabels].forEach(g => { g.innerHTML = ""; });
+    ndWedges = []; bridgeLines = []; tmBars = []; tmFrames = []; rowLines = []; cellPos = [];
+
+    // Peripheral macro callouts
+    const periphs = [
+      { x: -1430, y: -420, w: 310, h: 360, label: "DDR5 / RAM", sub: `${cfg.ramKb} KB` },
+      { x: 1120, y: -420, w: 310, h: 360, label: "MMIO BUS", sub: cfg.mmioBase },
+      { x: -1430, y: 120, w: 310, h: 320, label: "UART / GPIO", sub: "115200 / IRQ" },
+      { x: 1120, y: 120, w: 310, h: 320, label: "TILE FB", sub: "16×16 MMIO" }
+    ];
+    periphs.forEach(p => {
+      const r = svgEl("rect", { x: p.x, y: p.y, width: p.w, height: p.h, rx: 10, fill: "rgba(10,22,40,0.88)", stroke: "#38bdf8", "stroke-width": 1.8, cursor: "pointer" }, gPeriph);
+      r.addEventListener("click", () => { document.getElementById("inspectReadout").innerHTML = `<strong>Macro:</strong> ${p.label} (${p.sub})`; });
+      const t = svgEl("text", { x: p.x + p.w / 2, y: p.y + p.h / 2 - 4, fill: "#bae6fd", "font-size": 18, "font-family": "ui-monospace, monospace", "text-anchor": "middle", "pointer-events": "none" }, gLabels);
+      t.textContent = p.label;
+      const s = svgEl("text", { x: p.x + p.w / 2, y: p.y + p.h / 2 + 20, fill: "#7c96b2", "font-size": 13, "font-family": "ui-monospace, monospace", "text-anchor": "middle", "pointer-events": "none" }, gLabels);
+      s.textContent = p.sub;
+    });
+
+    // Core Matrix dimensions
+    const cellW = Math.min(64, Math.max(32, 700 / cols));
+    const cellH = Math.min(72, Math.max(36, 440 / rows));
+    const gap = 6;
+    const mw = cols * (cellW + gap) - gap, mh = rows * (cellH + gap) - gap;
+    const ox = -mw / 2, oy = -mh / 2 + 10;
+
+    svgEl("rect", { x: ox - 16, y: oy - 36, width: mw + 32, height: mh + 52, rx: 12, fill: "rgba(4,10,20,0.92)", stroke: "#f59e0b", "stroke-width": 2.2, filter: "url(#glow)" }, gTm);
+
+    for (let r = 0; r < rows; r++) {
+      const ry = oy + r * (cellH + gap) + cellH / 2;
+      rowLines.push(svgEl("line", { x1: ox - 8, y1: ry, x2: ox + mw + 8, y2: ry, stroke: "rgba(251,113,133,0.22)", "stroke-width": 2, "stroke-dasharray": "10 8" }, gFlush));
+    }
+
+    const rSocket = 615;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TWO_PI;
+      const sx = Math.cos(a) * rSocket, sy = Math.sin(a) * rSocket;
+      const wedge = svgEl("path", { d: "", fill: "rgba(167,139,250,0.5)", stroke: "#ddd6fe", "stroke-width": 0.8, cursor: "pointer" }, gNd);
+      wedge.addEventListener("click", () => selectPair(i));
+      ndWedges.push(wedge);
+
+      const col = i % cols, row = Math.floor(i / cols) % rows;
+      const x0 = ox + col * (cellW + gap), y0 = oy + row * (cellH + gap);
+      const cx = x0 + cellW / 2, cy = y0 + cellH / 2;
+      cellPos.push({ x0, y0, cellW, cellH, row, a });
+
+      const br = svgEl("line", { x1: cx.toFixed(1), y1: cy.toFixed(1), x2: sx.toFixed(1), y2: sy.toFixed(1), stroke: "rgba(56,189,248,0.18)", "stroke-width": 1 }, gBridges);
+      bridgeLines.push(br);
+
+      const fr = svgEl("rect", { x: x0, y: y0, width: cellW, height: cellH, rx: 4, fill: "rgba(8,18,32,0.88)", stroke: "rgba(245,158,11,0.4)", "stroke-width": 1, cursor: "pointer" }, gTm);
+      fr.addEventListener("click", () => selectPair(i));
+      tmFrames.push(fr);
+
+      const bar = svgEl("rect", { x: x0 + 4, y: y0 + cellH - 8, width: Math.max(4, cellW - 8), height: 5, rx: 2, fill: "#f59e0b", cursor: "pointer" }, gTm);
+      bar.addEventListener("click", () => selectPair(i));
+      tmBars.push(bar);
+    }
+
+    const title = svgEl("text", { x: 0, y: -1075, fill: "#bae6fd", "font-size": 20, "font-family": "ui-monospace, monospace", "text-anchor": "middle" }, gLabels);
+    title.textContent = `${cfg.preset.toUpperCase()} • ${n}×${n} COUPLED HARMONIC RISC`;
+  }
+
+  function selectPair(i) {
+    sim.selected = i;
+    document.getElementById("pairSelect").value = String(i);
+    document.getElementById("scopePairLabel").textContent = `Pair ${String(i).padStart(2, "0")}`;
+    document.getElementById("inspectReadout").innerHTML =
+      `<strong>Selected:</strong> Pair ${String(i).padStart(2, "0")} (T${i} ↔ S${i}) • Cbin=${cfg.cbinNf}nF • VTH=${cfg.vth}V`;
+  }
+
+  // =========================================================================
+  // 6. ODE STEP + TELEMETRY + EMULATOR RENDER
+  // =========================================================================
+  const scopeCanvas = document.getElementById("scopeCanvas"), sCtx = scopeCanvas.getContext("2d");
+  const cellCanvas = document.getElementById("cellCanvas"), cCtx = cellCanvas.getContext("2d");
+
+  function stepSim(dtReal) {
+    if (sim.cpuRunning) {
+      cpu.accum += dtReal * 5;
+      while (cpu.accum >= 1) { stepCpu(cpu.program[cpu.pc]); cpu.accum -= 1; }
+    }
+    const n = sim.male.length;
+    const totalDt = dtReal * 0.0018, sub = 12, dt = totalDt / sub;
+    for (let s = 0; s < sub; s++) {
+      sim.t += dt;
+      sim.droopV += (0 - sim.droopV) * Math.min(1, dt / 0.0008);
+      sim.vThEff = cfg.vth + sim.droopV * 0.3;
+      const vDith = 0.22 * Math.sin(TWO_PI * cfg.dithHz * sim.t);
+      sim.vddRail += ((cfg.vref + vDith - sim.droopV * 0.4 - sim.vddRail) / (PHYS.Rd * PHYS.Cd)) * dt;
+      sim.vddRail = Math.max(2.2, sim.vddRail);
+
+      const cbin = cfg.cbinNf * 1e-9;
+      const prevM = sim.male.map(c => c.vCache), prevF = sim.female.map(c => c.vCache);
+      const prevMF = sim.male.map(c => c.flushing ? 1 : 0), prevFF = sim.female.map(c => c.flushing ? 1 : 0);
+
+      const upd = (cell, i, oV, oF, isM) => {
+        const p = ((sim.t + cell.dutyOffset) % PHYS.pulsePeriod) / PHYS.pulsePeriod;
+        if (cell.burstTimer > 0) cell.burstTimer = Math.max(0, cell.burstTimer - dt);
+        cell.vShard = (p < 0.34 || cell.burstTimer > 0) ? cfg.vref : 0;
+        const iInj = Math.max(0, cell.vShard - PHYS.Vf - cell.vCache) / PHYS.Rinj;
+        const iBr = sim.mateGain * ((oV - cell.vCache) / 1800 + (oF ? 0.0022 : 0));
+        if (i === sim.selected && isM) sim.lastBridgeMa = iBr * 1000;
+        const vLfo = 2.5 + 2.5 * Math.sin(TWO_PI * cfg.lfoHz * sim.t + cell.phase);
+        cell.vAluGate = vLfo > PHYS.V25 ? sim.vddRail : 0;
+        const iAlu = cell.vAluGate > 2.5 ? cell.vCache / PHYS.Ralu : 0;
+        const iLk = cell.vCache / PHYS.Rlk;
+        cell.vCmpP = (cell.vCache * PHYS.Rhys + (cell.flushing ? sim.vddRail : 0) * PHYS.Rin) / (PHYS.Rin + PHYS.Rhys);
+        if (!cell.flushing && cell.vCmpP > sim.vThEff) {
+          cell.flushing = true; cell.flash = 1; sim.totalFlushes++;
+          sim.syncWindow.push(sim.t);
+          sim.droopV = Math.min(1.5, sim.droopV + 0.045);
+        } else if (cell.flushing && cell.vCache < 0.8) {
+          cell.flushing = false;
+        }
+        const iDump = cell.flushing ? cell.vCache / PHYS.Rdmp : 0;
+        cell.vCache = Math.max(0, Math.min(sim.vddRail + 0.1, cell.vCache + ((iInj + iBr - iLk - iAlu - iDump) / cbin) * dt));
+        if (cell.flash > 0) cell.flash = Math.max(0, cell.flash - dt * 1600);
+      };
+
+      for (let i = 0; i < n; i++) {
+        upd(sim.male[i], i, prevF[i], prevFF[i], true);
+        upd(sim.female[i], i, prevM[i], prevMF[i], false);
+      }
+      const cut = sim.t - 0.001;
+      while (sim.syncWindow.length && sim.syncWindow[0] < cut) sim.syncWindow.shift();
+      sim.coherencePct = Math.min(100, Math.round((sim.syncWindow.length / (n * 2)) * 100));
+    }
+
+    const sm = sim.male[sim.selected] || sim.male[0], sf = sim.female[sim.selected] || sim.female[0];
+    const k = scope.idx;
+    scope.m[k] = sm.vCache; scope.f[k] = sf.vCache;
+    scope.mf[k] = sm.flushing ? sim.vddRail : 0; scope.ff[k] = sf.flushing ? sim.vddRail : 0;
+    scope.idx = (k + 1) % SCOPE_LEN;
+  }
+
+  function renderSchematic() {
+    const n = sim.male.length, step = TWO_PI / n, rIn = 655, rMax = 750;
+    const rowFlush = new Array(cfg.rows).fill(false);
+
+    for (let i = 0; i < n; i++) {
+      const m = sim.male[i], f = sim.female[i], pos = cellPos[i], isSel = i === sim.selected;
+      const mLoad = Math.max(0.08, Math.min(1, m.vCache / Math.max(1, cfg.vref)));
+      const bh = Math.max(4, (pos.cellH - 12) * mLoad);
+      tmBars[i].setAttribute("y", (pos.y0 + pos.cellH - 4 - bh).toFixed(1));
+      tmBars[i].setAttribute("height", bh.toFixed(1));
+      if (m.flushing || m.flash > 0.2) { rowFlush[pos.row] = true; tmBars[i].setAttribute("fill", "#fb7185"); }
+      else tmBars[i].setAttribute("fill", isSel ? "#38bdf8" : "#f59e0b");
+      tmFrames[i].setAttribute("stroke", isSel ? "#ffffff" : (m.flushing ? "#fb7185" : "rgba(245,158,11,0.4)"));
+
+      const fLoad = Math.max(0.08, Math.min(1, f.vCache / Math.max(1, cfg.vref)));
+      const a0 = i * step + 0.01, a1 = (i + 1) * step - 0.01, rOut = rIn + (rMax - rIn) * fLoad;
+      const d = `M ${(Math.cos(a0)*rIn).toFixed(1)} ${(Math.sin(a0)*rIn).toFixed(1)} L ${(Math.cos(a0)*rOut).toFixed(1)} ${(Math.sin(a0)*rOut).toFixed(1)} A ${rOut.toFixed(1)} ${rOut.toFixed(1)} 0 0 1 ${(Math.cos(a1)*rOut).toFixed(1)} ${(Math.sin(a1)*rOut).toFixed(1)} L ${(Math.cos(a1)*rIn).toFixed(1)} ${(Math.sin(a1)*rIn).toFixed(1)} A ${rIn} ${rIn} 0 0 0 ${(Math.cos(a0)*rIn).toFixed(1)} ${(Math.sin(a0)*rIn).toFixed(1)} Z`;
+      ndWedges[i].setAttribute("d", d);
+      ndWedges[i].setAttribute("fill", (f.flushing || f.flash > 0.2) ? "rgba(251,113,133,0.9)" : (isSel ? "#38bdf8" : "rgba(167,139,250,0.58)"));
+      bridgeLines[i].setAttribute("stroke", isSel ? "#ffffff" : ((m.flushing || f.flushing) ? "rgba(251,113,133,0.85)" : "rgba(56,189,248,0.16)"));
+    }
+    rowLines.forEach((ln, r) => ln.setAttribute("stroke", rowFlush[r] ? "rgba(251,113,133,0.9)" : "rgba(251,113,133,0.2)"));
+
+    const sm = sim.male[sim.selected] || sim.male[0], sf = sim.female[sim.selected] || sim.female[0];
+    document.getElementById("kTCache").textContent = `${sm.vCache.toFixed(2)}V`;
+    document.getElementById("kSCache").textContent = `${sf.vCache.toFixed(2)}V`;
+    document.getElementById("kBridge").textContent = `${sim.lastBridgeMa.toFixed(2)}mA`;
+    document.getElementById("kCoh").textContent = `${sim.coherencePct}%`;
+    document.getElementById("kVdd").textContent = `${sim.vddRail.toFixed(2)}V`;
+    document.getElementById("kFlush").textContent = String(sim.totalFlushes);
+
+    // Scope
+    const w = scopeCanvas.width, h = scopeCanvas.height;
+    sCtx.fillStyle = "#03060b"; sCtx.fillRect(0, 0, w, h);
+    const drawLine = (arr, col, lw) => {
+      sCtx.strokeStyle = col; sCtx.lineWidth = lw; sCtx.beginPath();
+      for (let i = 0; i < SCOPE_LEN; i++) {
+        const idx = (scope.idx + i) % SCOPE_LEN;
+        const x = (i / (SCOPE_LEN - 1)) * w;
+        const y = h - (arr[idx] / Math.max(4, cfg.vref + 0.6)) * (h - 10) - 5;
+        if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+      }
+      sCtx.stroke();
+    };
+    drawLine(scope.mf, "rgba(251,113,133,0.45)", 1);
+    drawLine(scope.f, "#a78bfa", 1.7);
+    drawLine(scope.m, "#f59e0b", 1.8);
+
+    // Cell mini schematic
+    const cw = cellCanvas.width, ch = cellCanvas.height;
+    cCtx.fillStyle = "#03060b"; cCtx.fillRect(0, 0, cw, ch);
+    cCtx.font = "10px ui-monospace, monospace";
+    cCtx.fillStyle = "#38bdf8"; cCtx.fillText(`VDD_RAIL ${sim.vddRail.toFixed(2)}V`, 10, 20);
+    cCtx.strokeStyle = "#38bdf8"; cCtx.beginPath(); cCtx.moveTo(10, 26); cCtx.lineTo(300, 26); cCtx.stroke();
+    cCtx.fillStyle = "#fb7185"; cCtx.fillText(`SHARD ${sm.vShard.toFixed(1)}V`, 10, 62);
+    cCtx.strokeStyle = "#f59e0b"; cCtx.strokeRect(86, 52, 46, 14);
+    cCtx.beginPath(); cCtx.moveTo(132, 59); cCtx.lineTo(175, 59); cCtx.lineTo(175, 165); cCtx.stroke();
+    cCtx.fillStyle = "#fde68a"; cCtx.fillText(`Cbin ${sm.vCache.toFixed(2)}V`, 182, 105);
+    cCtx.strokeStyle = sm.flushing ? "#fb7185" : "#34d399";
+    cCtx.strokeRect(200, 128, 98, 44);
+    cCtx.fillStyle = sm.flushing ? "#fecdd3" : "#a7f3d0";
+    cCtx.fillText(sm.flushing ? "Ufl FLUSH" : "Ufl OK", 210, 154);
+    document.getElementById("cellReadout").textContent = `Ufl: ${sm.flushing ? "FLUSH" : "IDLE"} • Ualu: ${sm.vAluGate > 2.5 ? "HIGH" : "LOW"} • Droop: ${sim.droopV.toFixed(2)}V`;
+  }
+
+  function renderEmulator() {
+    const n = cpu.nzcv;
+    document.getElementById("cpuMeta").textContent = `PC:0x${cpu.pc.toString(16).toUpperCase().padStart(2,"0")} • CYC:${cpu.cycles} • NZCV:${n.N}${n.Z}${n.C}${n.V}`;
+    document.getElementById("gprGrid").innerHTML = Array.from({ length: 32 }, (_, i) => {
+      const lbl = i === 31 ? "SP" : `X${i}`;
+      const hex = BigInt.asUintN(16, cpu.x[i]).toString(16).toUpperCase().padStart(4, "0");
+      return `<div class="gpr-cell"><span class="rn">${lbl}</span><span>0x${hex}</span></div>`;
+    }).join("");
+    const asmEl = document.getElementById("asmList");
+    asmEl.innerHTML = cpu.program.map((ln, i) =>
+      `<div class="asm-line ${i === cpu.pc ? "pc" : ""}" data-pc="${i}"><span>${String(i).padStart(2,"0")}</span><span>${ln}</span></div>`
+    ).join("");
+    asmEl.querySelectorAll(".asm-line").forEach(el => el.addEventListener("click", () => { cpu.pc = Number(el.dataset.pc); renderEmulator(); }));
+    document.getElementById("uartConsole").textContent = cpu.uart || "(awaiting UART MMIO writes)";
+    document.getElementById("tileGrid").innerHTML = Array.from(cpu.tiles, v =>
+      `<div class="tile-cell" style="background:rgba(56,189,248,${(0.06 + (v / 255) * 0.88).toFixed(2)})"></div>`
+    ).join("");
+    document.getElementById("memGrid").innerHTML = Array.from(cpu.ram, (b, i) =>
+      `<div class="mem-byte">${b.toString(16).toUpperCase().padStart(2,"0")}</div>`
+    ).join("");
+    document.getElementById("emuCouplingStat").textContent =
+      `Bridge gain=${sim.mateGain.toFixed(2)} • Rail=${sim.vddRail.toFixed(2)}V • Flushes=${sim.totalFlushes}`;
+  }
+
+  // =========================================================================
+  // 7. TAB SWITCHING, EXPORTS & INTERACTIONS
+  // =========================================================================
+  let activeTab = "schematic";
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".tab-view").forEach(v => v.classList.toggle("active", v.id === `view-${activeTab}`));
+      if (activeTab === "emu") renderEmulator();
+    });
+  });
+
+  const downloadText = (filename, content) => {
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const copyText = (txt, label) => {
+    try {
+      const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta);
+      ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+      toast(`Copied ${label}`);
+    } catch { toast("Copy failed"); }
+  };
+
+  document.getElementById("btnDownloadActive").addEventListener("click", () => {
+    if (activeTab === "spice") downloadText("tm_nd_lif.cir", artifacts.spice);
+    else if (activeTab === "verilog") downloadText("tm_nd_soc.v", artifacts.verilog);
+    else if (activeTab === "pinout") downloadText(artifacts.pinMode === "json" ? "tm_nd_map.json" : "tm_nd_map.md", document.getElementById("pinoutOut").value);
+    else if (activeTab === "bom") downloadText("tm_nd_bom.json", JSON.stringify({ bom: artifacts.bom, erc: artifacts.erc }, null, 2));
+    else downloadText("tm_nd_schematic.svg", new XMLSerializer().serializeToString(viewport));
+    toast("Downloaded artifact");
+  });
+
+  document.getElementById("btnCompileAll").addEventListener("click", () => { compileArtifacts(); toast("Compiled all artifacts"); });
+  document.getElementById("btnCopySpice").addEventListener("click", () => copyText(artifacts.spice, "SPICE .cir"));
+  document.getElementById("btnCopyVerilog").addEventListener("click", () => copyText(artifacts.verilog, "Verilog .v"));
+  document.getElementById("btnCopyPin").addEventListener("click", () => copyText(document.getElementById("pinoutOut").value, "Pinout"));
+  document.getElementById("btnPinJson").addEventListener("click", () => { artifacts.pinMode = "json"; document.getElementById("pinoutOut").value = artifacts.pinJson; });
+  document.getElementById("btnPinMd").addEventListener("click", () => { artifacts.pinMode = "md"; document.getElementById("pinoutOut").value = artifacts.pinMd; });
+
+  document.getElementById("btnQuickCir").addEventListener("click", () => { document.querySelector('[data-tab="spice"]').click(); });
+  document.getElementById("btnQuickV").addEventListener("click", () => { document.querySelector('[data-tab="verilog"]').click(); });
+  document.getElementById("btnQuickJson").addEventListener("click", () => { document.querySelector('[data-tab="pinout"]').click(); });
+  document.getElementById("btnQuickErc").addEventListener("click", () => { document.querySelector('[data-tab="bom"]').click(); });
+
+  const syncInputsFromCfg = () => {
+    document.getElementById("pLanes").value = cfg.lanes;
+    document.getElementById("pCols").value = cfg.cols;
+    document.getElementById("pRows").value = cfg.rows;
+    document.getElementById("pVref").value = cfg.vref;
+    document.getElementById("pVth").value = cfg.vth;
+    document.getElementById("pCbin").value = cfg.cbinNf;
+    document.getElementById("pDith").value = cfg.dithHz;
+    document.getElementById("pLfo").value = cfg.lfoHz;
+    document.getElementById("pRamKb").value = cfg.ramKb;
+    document.getElementById("pMmio").value = cfg.mmioBase;
+    document.getElementById("presetSelect").value = cfg.preset;
+  };
+
+  const applyInputsAndRegen = () => {
+    cfg.lanes = Math.max(24, Math.min(120, Number(document.getElementById("pLanes").value) || 72));
+    cfg.cols = Math.max(4, Math.min(18, Number(document.getElementById("pCols").value) || 12));
+    cfg.rows = Math.max(2, Math.min(12, Number(document.getElementById("pRows").value) || 6));
+    cfg.vref = Math.max(1.8, Math.min(12, Number(document.getElementById("pVref").value) || 5.0));
+    cfg.vth = Math.max(0.8, Math.min(10, Number(document.getElementById("pVth").value) || 3.6));
+    cfg.cbinNf = Math.max(10, Math.min(2000, Number(document.getElementById("pCbin").value) || 470));
+    cfg.dithHz = Math.max(50, Math.min(2000, Number(document.getElementById("pDith").value) || 330));
+    cfg.lfoHz = Math.max(20, Math.min(1000, Number(document.getElementById("pLfo").value) || 100));
+    cfg.ramKb = Math.max(4, Math.min(512, Number(document.getElementById("pRamKb").value) || 64));
+    cfg.mmioBase = (document.getElementById("pMmio").value || "0x10000000").trim();
+    rebuildSchematic();
+    compileArtifacts();
+    toast("Regenerated schematic & artifacts");
+  };
+
+  document.getElementById("btnApplyPreset").addEventListener("click", () => {
+    Object.assign(cfg, PRESETS[document.getElementById("presetSelect").value] || DEFAULTS);
+    syncInputsFromCfg(); applyInputsAndRegen();
+  });
+  document.getElementById("btnResetParams").addEventListener("click", () => { Object.assign(cfg, DEFAULTS); syncInputsFromCfg(); applyInputsAndRegen(); });
+  document.getElementById("btnRegen").addEventListener("click", applyInputsAndRegen);
+
+  document.querySelectorAll("input[data-layer]").forEach(cb => {
+    cb.addEventListener("change", () => { document.getElementById(cb.dataset.layer).style.display = cb.checked ? "inline" : "none"; });
+  });
+
+  document.getElementById("pairSelect").addEventListener("change", e => selectPair(Number(e.target.value)));
+  document.getElementById("mateSlider").addEventListener("input", e => { sim.mateGain = Number(e.target.value); });
+
+  const btnRunSim = document.getElementById("btnRunSim");
+  btnRunSim.addEventListener("click", () => { sim.running = !sim.running; btnRunSim.textContent = sim.running ? "❚❚ Pause" : "▶ Run"; btnRunSim.classList.toggle("active", sim.running); });
+  document.getElementById("btnDropT").addEventListener("click", () => { sim.male.forEach(c => { c.burstTimer = 0.0028; }); toast("TM drop burst"); });
+  document.getElementById("btnBurstS").addEventListener("click", () => { sim.female.forEach(c => { c.burstTimer = 0.0028; }); toast("ND burst"); });
+
+  // Emulator controls
+  document.getElementById("btnLoadProg").addEventListener("click", () => { resetCpu(document.getElementById("progSelect").value); toast("Loaded program"); });
+  document.getElementById("btnStepCpu").addEventListener("click", () => { stepCpu(cpu.program[cpu.pc]); renderEmulator(); });
+  const btnRunCpu = document.getElementById("btnRunCpu");
+  btnRunCpu.addEventListener("click", () => { sim.cpuRunning = !sim.cpuRunning; btnRunCpu.textContent = sim.cpuRunning ? "Run CPU" : "Pause CPU"; btnRunCpu.classList.toggle("active", sim.cpuRunning); });
+  document.getElementById("btnResetCpu").addEventListener("click", () => resetCpu(document.getElementById("progSelect").value));
+  document.getElementById("btnInjectStress").addEventListener("click", () => { injectBurst(sim.selected, true); renderEmulator(); toast("Injected LIF droop"); });
+
+  // Pan/Zoom
+  const zoomAt = (factor, cx, cy) => {
+    const r = viewport.getBoundingClientRect(), rx = (cx - r.left) / r.width, ry = (cy - r.top) / r.height;
+    const nw = Math.max(240, Math.min(6000, view.w * factor)), nh = Math.max(180, Math.min(4800, view.h * factor));
+    view.x += (view.w - nw) * rx; view.y += (view.h - nh) * ry; view.w = nw; view.h = nh; applyView();
+  };
+  let drag = null;
+  viewport.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.12 : 0.89, e.clientX, e.clientY); }, { passive: false });
+  viewport.addEventListener("pointerdown", e => {
+    if (e.target.getAttribute && e.target.getAttribute("cursor") === "pointer") return;
+    drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; viewport.setPointerCapture(e.pointerId);
+  });
+  viewport.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const r = viewport.getBoundingClientRect();
+    view.x = drag.vx - ((e.clientX - drag.x) / r.width) * view.w;
+    view.y = drag.vy - ((e.clientY - drag.y) / r.height) * view.h;
+    applyView();
+  });
+  viewport.addEventListener("pointerup", () => { drag = null; });
+  document.getElementById("btnZIn").addEventListener("click", () => zoomAt(0.75, window.innerWidth * 0.5, window.innerHeight * 0.5));
+  document.getElementById("btnZOut").addEventListener("click", () => zoomAt(1.33, window.innerWidth * 0.5, window.innerHeight * 0.5));
+  document.getElementById("btnZFit").addEventListener("click", () => { view = { x: -1480, y: -1160, w: 2960, h: 2320 }; applyView(); });
+
+  // Init & Loop
+  syncInputsFromCfg();
+  rebuildSchematic();
+  compileArtifacts();
+  applyView();
+
+  let last = performance.now(), uiTick = 0;
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    if (sim.running) stepSim(dt);
+    renderSchematic();
+    if (activeTab === "emu" && ++uiTick % 4 === 0) renderEmulator();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
