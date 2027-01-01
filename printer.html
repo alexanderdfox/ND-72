@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>TM-ND-144 Dual-Printer Coupled Bridge POC</title>
+<style>
+  :root {
+    --bg: #04070d;
+    --panel: rgba(8, 15, 28, 0.94);
+    --panel-2: rgba(12, 22, 38, 0.96);
+    --stroke: rgba(125, 211, 252, 0.22);
+    --stroke-strong: rgba(56, 189, 248, 0.45);
+    --ink: #e5f1fb;
+    --muted: #7f99b4;
+    --cyan: #38bdf8;
+    --ice: #bae6fd;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; min-height: 100vh;
+    background: radial-gradient(circle at 50% 18%, #0d1d35 0%, #04070d 78%);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .app {
+    max-width: 1520px;
+    margin: 0 auto;
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Top Control Bar */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 8px 12px;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.5);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .dot {
+    width: 10px; height: 10px; border-radius: 3px;
+    background: linear-gradient(135deg, var(--amber), var(--cyan), var(--violet));
+    box-shadow: 0 0 12px rgba(56,189,248,0.8);
+  }
+  .brand h1 {
+    margin: 0; font-size: 13px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--ice);
+  }
+  .brand .sub {
+    font-size: 10px; color: var(--muted); font-family: ui-monospace, monospace;
+  }
+
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  }
+  .slider-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(12, 22, 38, 0.92);
+    border: 1px solid rgba(125,211,252,0.18);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 10px;
+    color: var(--muted);
+    font-family: ui-monospace, monospace;
+  }
+  .slider-pill strong { color: var(--ice); min-width: 30px; text-align: right; }
+  input[type="range"] { width: 68px; accent-color: var(--cyan); cursor: pointer; }
+
+  button, select {
+    background: rgba(14, 28, 48, 0.95);
+    color: var(--ink);
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 10.5px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  button:hover, select:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.98); }
+  button:active { transform: translateY(1px); }
+  button.active { border-color: var(--emerald); color: var(--emerald); background: rgba(52,211,153,0.14); }
+  button.amber { border-color: var(--amber); color: #fde68a; background: rgba(245,158,11,0.14); }
+  button.violet { border-color: var(--violet); color: #ddd6fe; background: rgba(167,139,250,0.14); }
+  button.rose { border-color: var(--rose); color: #fecdd3; background: rgba(251,113,133,0.14); }
+
+  /* Isolation & Telemetry Strip */
+  .telemetry-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 7px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi .k { font-size: 8.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; display: block; }
+  .kpi .v { font-size: 12.5px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--ice); }
+
+  .iso-banner {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(6, 18, 32, 0.95);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 10px;
+    font-family: ui-monospace, monospace;
+    color: #a7f3d0;
+  }
+  .iso-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .iso-chip {
+    padding: 1px 6px; border-radius: 4px;
+    background: rgba(251, 113, 133, 0.14);
+    border: 1px solid rgba(251, 113, 133, 0.42);
+    color: #fecdd3;
+  }
+  .iso-chip.safe {
+    background: rgba(52, 211, 153, 0.14);
+    border-color: rgba(52, 211, 153, 0.42);
+    color: #a7f3d0;
+  }
+
+  /* Main 3-Column Arena */
+  .arena {
+    display: grid;
+    grid-template-columns: 1fr 330px 1fr;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .printer-card, .bridge-card {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.52);
+  }
+  .printer-card.p1 { border-color: rgba(245,158,11,0.36); }
+  .printer-card.p2 { border-color: rgba(167,139,250,0.36); }
+  .bridge-card { border-color: rgba(56,189,248,0.38); }
+
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  }
+  .card-title { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
+  .p1 .card-title { color: var(--amber); }
+  .p2 .card-title { color: var(--violet); }
+  .bridge-card .card-title { color: var(--cyan); }
+
+  .badge {
+    font-size: 9.5px; font-family: ui-monospace, monospace;
+    padding: 2px 6px; border-radius: 4px;
+    background: rgba(14,28,48,0.92); border: 1px solid rgba(125,211,252,0.22); color: var(--ice);
+  }
+  .badge.hold {
+    background: rgba(251,113,133,0.24); border-color: var(--rose); color: #fecdd3; font-weight: 700;
+  }
+  .badge.aura {
+    background: rgba(56,189,248,0.22); border-color: var(--cyan); color: #e0f2fe; font-weight: 700;
+  }
+
+  .bed-canvas {
+    width: 100%; height: 265px; display: block;
+    background: #03060c; border: 1px solid rgba(125,211,252,0.2); border-radius: 8px;
+  }
+  .vib-canvas {
+    width: 100%; height: 64px; display: block;
+    background: #03060c; border: 1px solid rgba(125,211,252,0.16); border-radius: 6px;
+  }
+
+  .mini-bars {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    font-family: ui-monospace, monospace; font-size: 9.5px;
+  }
+  .bar-box {
+    background: var(--panel-2); border: 1px solid rgba(125,211,252,0.14);
+    border-radius: 6px; padding: 5px 7px;
+  }
+  .bar-track {
+    height: 6px; background: #050b14; border-radius: 3px; overflow: hidden; margin-top: 3px;
+  }
+  .bar-fill { height: 100%; width: 0%; transition: width 0.08s linear; }
+
+  .printer-actions {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+  }
+
+  /* Center Bridge Panel */
+  #bridgeVizCanvas {
+    width: 100%; height: 162px; display: block;
+    background: #03060c; border: 1px solid rgba(56,189,248,0.22); border-radius: 6px;
+  }
+  .annoy-box {
+    background: var(--panel-2); border: 1px solid rgba(251,113,133,0.28);
+    border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .annoy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-family: ui-monospace, monospace; font-size: 9.5px; }
+  .tow-strip {
+    background: var(--panel-2); border: 1px solid rgba(56,189,248,0.22);
+    border-radius: 7px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;
+  }
+  #towCanvas { width: 100%; height: 34px; display: block; background: #03060c; border-radius: 4px; }
+  #scopeCanvas { width: 100%; height: 96px; display: block; background: #03060c; border: 1px solid rgba(56,189,248,0.2); border-radius: 6px; }
+
+  /* Bottom Event Log */
+  .log-card {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 8px 11px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .log-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--cyan); font-weight: 700;
+  }
+  #eventLog {
+    height: 112px; overflow-y: auto;
+    background: #03060c; border: 1px solid rgba(56,189,248,0.18); border-radius: 6px;
+    padding: 6px 8px; font-family: ui-monospace, monospace; font-size: 10px; line-height: 1.45;
+  }
+  .log-line { display: flex; gap: 8px; }
+  .log-t { color: var(--muted); }
+  .log-wiggle { color: #fde68a; }
+  .log-hold { color: #fecdd3; font-weight: 600; }
+  .log-tow { color: #bae6fd; }
+  .log-ok { color: #a7f3d0; }
+
+  @media (max-width: 1160px) {
+    .telemetry-row { grid-template-columns: repeat(4, 1fr); }
+    .arena { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Control Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>TM-ND-144 Dual-Printer Coupled Bridge POC</h1>
+        <div class="sub">Pi Host A (TM-72) ↔ 3.3V Buffered LIF Bridge ↔ Pi Host B (ND-72) • Safe GPIO Side-Channels</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="btnPause" class="active">❚❚ Pause</button>
+      <button id="btnReset">↻ Reset</button>
+      <select id="modeSelect" title="Coupling Mode">
+        <option value="safe_led">Safe Side-Channel LED/Macro</option>
+        <option value="rhythm_nudge">Rhythm Nudges (Phase/Flow)</option>
+        <option value="demo_glitch">Demo Glitch (Stronger Aura)</option>
+      </select>
+      <button id="btnWobbleA" class="amber">+ Wobble A</button>
+      <button id="btnWobbleB" class="violet">+ Wobble B</button>
+      <span class="slider-pill">Speed <input id="speedSlider" type="range" min="0.4" max="2.5" step="0.1" value="1.0"/><strong id="speedVal">1.0x</strong></span>
+      <span class="slider-pill">Mate <input id="mateSlider" type="range" min="0" max="1.2" step="0.05" value="0.68"/><strong id="mateVal">0.68</strong></span>
+      <span class="slider-pill">Droop <input id="droopSlider" type="range" min="0" max="1.2" step="0.05" value="0.55"/><strong id="droopVal">0.55</strong></span>
+      <button id="btnAudio">🔇 Audio</button>
+    </div>
+  </header>
+
+  <!-- Safe GPIO Isolation Banner -->
+  <div class="iso-banner">
+    <div><strong>GPIO SIDE-CHANNEL ISOLATION:</strong> Active on <code>GPIO_PAUSE_HOLD</code>, <code>LED_AURA</code>, &amp; <code>MACRO_NUDGE</code> only.</div>
+    <div class="iso-tags">
+      <span class="iso-chip">STEP: ISOLATED</span>
+      <span class="iso-chip">DIR: ISOLATED</span>
+      <span class="iso-chip">ENDSTOP: ISOLATED</span>
+      <span class="iso-chip">THERMISTOR: ISOLATED</span>
+      <span class="iso-chip safe">3.3V CLAMPED</span>
+    </div>
+  </div>
+
+  <!-- Live Telemetry Strip -->
+  <section class="telemetry-row">
+    <div class="kpi"><span class="k">VDD_RAIL</span><span class="v" id="kVdd" style="color:#34d399">3.30 V</span></div>
+    <div class="kpi"><span class="k">VTH_EFF</span><span class="v" id="kVth" style="color:#bae6fd">2.35 V</span></div>
+    <div class="kpi"><span class="k">COHERENCE</span><span class="v" id="kCoh" style="color:#38bdf8">0%</span></div>
+    <div class="kpi"><span class="k">BRIDGE I</span><span class="v" id="kBridge" style="color:#f59e0b">0.00 mA</span></div>
+    <div class="kpi"><span class="k">TM FLUSHES</span><span class="v" id="kFlushA" style="color:#f59e0b">0</span></div>
+    <div class="kpi"><span class="k">ND FLUSHES</span><span class="v" id="kFlushB" style="color:#a78bfa">0</span></div>
+    <div class="kpi"><span class="k">PAUSE HOLDS</span><span class="v" id="kHolds" style="color:#fb7185">0</span></div>
+  </section>
+
+  <!-- Main 3-Column Arena -->
+  <main class="arena">
+    <!-- Printer A: TM-72 Male Core -->
+    <section class="printer-card p1">
+      <div class="card-head">
+        <span class="card-title">Printer A — TM-72 Core (Pi A)</span>
+        <div class="flex gap-1.5 items-center">
+          <span class="badge" id="auraA">AURA: IDLE</span>
+          <span class="badge" id="holdA">GPIO_HOLD: OFF</span>
+        </div>
+      </div>
+      <canvas id="bedA" class="bed-canvas" width="460" height="265"></canvas>
+      <canvas id="vibA" class="vib-canvas" width="460" height="64"></canvas>
+      <div class="mini-bars">
+        <div class="bar-box">
+          <div class="flex justify-between"><span>Layer / Flow</span><span id="flowATxt">100%</span></div>
+          <div class="bar-track"><div id="flowABar" class="bar-fill" style="background:#f59e0b"></div></div>
+        </div>
+        <div class="bar-box">
+          <div class="flex justify-between"><span>Annoyance Cbin</span><span id="annoyATxt">0%</span></div>
+          <div class="bar-track"><div id="annoyABar" class="bar-fill" style="background:#fb7185"></div></div>
+        </div>
+      </div>
+      <div class="printer-actions">
+        <button id="btnChatterA" class="amber">Chatter Burst A</button>
+        <button id="btnResumeA">Resume A</button>
+        <button id="btnClearA">New Layer A</button>
+      </div>
+    </section>
+
+    <!-- Center Bridge, Repeat-Annoyance & Oscilloscope -->
+    <section class="bridge-card">
+      <div class="card-head">
+        <span class="card-title">TM-ND-144 Bridge &amp; Hysteresis</span>
+        <span class="badge" id="leaderBadge">ROPE: 0</span>
+      </div>
+      <canvas id="bridgeVizCanvas" width="310" height="162"></canvas>
+
+      <div class="annoy-box">
+        <div class="flex justify-between text-[10px] font-mono">
+          <span style="color:#fecdd3">Repeat-Annoyance Hysteresis</span>
+          <span class="text-slate-400">Single spike = immune</span>
+        </div>
+        <div class="annoy-grid">
+          <div>
+            <div class="flex justify-between"><span>A Bucket</span><span id="hystATxt">0/100</span></div>
+            <div class="bar-track"><div id="hystABar" class="bar-fill" style="background:#f59e0b"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between"><span>B Bucket</span><span id="hystBTxt">0/100</span></div>
+            <div class="bar-track"><div id="hystBBar" class="bar-fill" style="background:#a78bfa"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tow-strip">
+        <div class="flex justify-between text-[10px] font-mono">
+          <span style="color:#fde68a">Layer Tug-of-War</span>
+          <span id="towScoreTxt" class="text-sky-200">A 0 — 0 B</span>
+        </div>
+        <canvas id="towCanvas" width="290" height="34"></canvas>
+      </div>
+
+      <canvas id="scopeCanvas" width="310" height="96"></canvas>
+      <div class="flex justify-between text-[9px] font-mono text-slate-400">
+        <span><span style="color:#f59e0b">■</span> V_CACHE_A</span>
+        <span><span style="color:#a78bfa">■</span> V_CACHE_B</span>
+        <span><span style="color:#fb7185">■</span> FLUSH</span>
+        <span><span style="color:#34d399">■</span> VDD_RAIL</span>
+      </div>
+    </section>
+
+    <!-- Printer B: ND-72 Female Ring -->
+    <section class="printer-card p2">
+      <div class="card-head">
+        <span class="card-title">Printer B — ND-72 Ring (Pi B)</span>
+        <div class="flex gap-1.5 items-center">
+          <span class="badge" id="auraB">AURA: IDLE</span>
+          <span class="badge" id="holdB">GPIO_HOLD: OFF</span>
+        </div>
+      </div>
+      <canvas id="bedB" class="bed-canvas" width="460" height="265"></canvas>
+      <canvas id="vibB" class="vib-canvas" width="460" height="64"></canvas>
+      <div class="mini-bars">
+        <div class="bar-box">
+          <div class="flex justify-between"><span>Layer / Flow</span><span id="flowBTxt">100%</span></div>
+          <div class="bar-track"><div id="flowBBar" class="bar-fill" style="background:#a78bfa"></div></div>
+        </div>
+        <div class="bar-box">
+          <div class="flex justify-between"><span>Annoyance Cbin</span><span id="annoyBTxt">0%</span></div>
+          <div class="bar-track"><div id="annoyBBar" class="bar-fill" style="background:#fb7185"></div></div>
+        </div>
+      </div>
+      <div class="printer-actions">
+        <button id="btnChatterB" class="violet">Chatter Burst B</button>
+        <button id="btnResumeB">Resume B</button>
+        <button id="btnClearB">New Layer B</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Side-Channel Event Log -->
+  <section class="log-card">
+    <div class="log-head">
+      <span>Safe GPIO Side-Channel Event Log</span>
+      <button id="btnClearLog" class="py-0.5 px-2 text-[9.5px]">Clear Log</button>
+    </div>
+    <div id="eventLog"></div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const N = 72;
+  const COLS = 12;
+  const ROWS = 6;
+  const TWO_PI = Math.PI * 2;
+
+  // 3.3V-clamped LIF parameters safe for Raspberry Pi GPIO side-channels
+  const PHYS = {
+    VDD_RAW: 3.30,
+    VREF: 3.30,
+    VTH: 2.35,
+    V25: 1.65,
+    Rd: 100.0,
+    Cd: 10e-6,
+    Rinj: 300.0,
+    Cbin: 470e-9,
+    Rlk: 22000.0,
+    Ralu: 2000.0,
+    Rdmp: 100.0,
+    Rin: 10000.0,
+    Rhys: 100000.0,
+    Vf: 0.45,
+    fDith: 330.0,
+    fLfo: 100.0,
+    pulsePeriod: 0.001
+  };
+
+  const makeBank = (phaseOffset, dutyShift) =>
+    Array.from({ length: N }, (_, i) => ({
+      phase: (i / N) * TWO_PI + phaseOffset,
+      dutyOffset: (i * 0.00017 + dutyShift) % PHYS.pulsePeriod,
+      vCache: ((i * 5) % 9) * 0.18,
+      vShard: 0,
+      flushing: false,
+      burstTimer: 0,
+      flash: 0
+    }));
+
+  const sim = {
+    running: true,
+    mode: "safe_led",
+    speed: 1.0,
+    mateGain: 0.68,
+    droopGain: 0.55,
+    t: 0,
+    simClock: 0,
+    vddRail: 3.30,
+    droopV: 0,
+    vThEff: PHYS.VTH,
+    totalFlushesA: 0,
+    totalFlushesB: 0,
+    totalHolds: 0,
+    lastBridgeMa: 0,
+    coherencePct: 0,
+    syncWindow: [],
+    male: makeBank(0, 0),
+    female: makeBank(Math.PI / 6, 0.00035),
+    rope: 0,          // -100 (A leads) to +100 (B leads)
+    scoreA: 0,
+    scoreB: 0,
+    leader: "NONE"
+  };
+
+  const makePrinter = (id, color, auraColor) => ({
+    id, color, auraColor,
+    angle: id === "A" ? 0 : Math.PI * 0.7,
+    layer: 1,
+    flow: 1.0,
+    phaseOffset: 0,
+    wobble: 0,
+    annoyance: 0,     // 0..100 hysteresis bucket (repeat chatter -> PAUSE_HOLD)
+    pauseHold: false,
+    holdTimer: 0,
+    auraTimer: 0,
+    trail: [],
+    vibHist: new Float32Array(90),
+    vibIdx: 0,
+    chatterQueue: 0
+  });
+
+  let printerA = makePrinter("A", "#f59e0b", "#38bdf8");
+  let printerB = makePrinter("B", "#a78bfa", "#34d399");
+
+  const SCOPE_LEN = 220;
+  const scope = {
+    a: new Float32Array(SCOPE_LEN),
+    b: new Float32Array(SCOPE_LEN),
+    fl: new Float32Array(SCOPE_LEN),
+    vdd: new Float32Array(SCOPE_LEN),
+    idx: 0
+  };
+
+  // Optional subtle Web Audio tick/flush synth
+  let audioCtx = null, audioOn = false, lastAudio = 0;
+  function playTick(freq = 540, dur = 0.045, vol = 0.022) {
+    if (!audioOn || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    if (now - lastAudio < 0.055) return;
+    lastAudio = now;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(vol, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + dur + 0.01);
+  }
+
+  // Event log helper
+  const logEl = document.getElementById("eventLog");
+  function logEvent(cls, msg) {
+    const t = sim.simClock.toFixed(1).padStart(5, "0") + "s";
+    const row = document.createElement("div");
+    row.className = "log-line";
+    row.innerHTML = `<span class="log-t">[${t}]</span><span class="${cls}">${msg}</span>`;
+    logEl.prepend(row);
+    while (logEl.children.length > 80) logEl.removeChild(logEl.lastChild);
+  }
+
+  // Inject single bump or repeated chatter burst
+  function injectWobble(target, amount = 0.55, isChatter = false) {
+    const p = target === "A" ? printerA : printerB;
+    const bank = target === "A" ? sim.male : sim.female;
+    p.wobble = Math.min(1.6, p.wobble + amount);
+    // Single spikes are mostly immune in hysteresis; repeated chatter builds it fast
+    p.annoyance = Math.min(100, p.annoyance + (isChatter ? 24 : 7.5));
+    if (isChatter) p.chatterQueue = Math.max(p.chatterQueue, 5);
+
+    const start = Math.floor(Math.random() * N);
+    for (let k = 0; k < 14; k++) {
+      const cell = bank[(start + k) % N];
+      cell.burstTimer = Math.max(cell.burstTimer, 0.0022);
+      cell.vCache = Math.min(PHYS.VDD_RAW + 0.2, cell.vCache + amount * 0.65);
+    }
+    logEvent("log-wiggle", `Printer ${target} ${isChatter ? "REPEAT CHATTER" : "bump"} -> V_SHARD -> Cbin`);
+  }
+
+  function stepODE(dtReal) {
+    const totalDt = dtReal * 0.0022 * sim.speed;
+    const sub = 10;
+    const dt = totalDt / sub;
+    let flA = 0, flB = 0;
+
+    for (let s = 0; s < sub; s++) {
+      sim.t += dt;
+      sim.droopV += (0 - sim.droopV) * Math.min(1, dt / 0.0009);
+      sim.vThEff = PHYS.VTH + sim.droopV * (0.45 * sim.droopGain);
+
+      const vDith = 0.14 * Math.sin(TWO_PI * PHYS.fDith * sim.t);
+      const vRaw = PHYS.VDD_RAW + vDith - sim.droopV * (0.52 * sim.droopGain);
+      sim.vddRail += ((vRaw - sim.vddRail) / (PHYS.Rd * PHYS.Cd)) * dt;
+      sim.vddRail = Math.max(2.55, Math.min(3.55, sim.vddRail));
+
+      const prevM = new Float32Array(N), prevF = new Float32Array(N);
+      const prevMFl = new Uint8Array(N), prevFFl = new Uint8Array(N);
+      for (let i = 0; i < N; i++) {
+        prevM[i] = sim.male[i].vCache; prevF[i] = sim.female[i].vCache;
+        prevMFl[i] = sim.male[i].flushing ? 1 : 0; prevFFl[i] = sim.female[i].flushing ? 1 : 0;
+      }
+
+      const stepCell = (cell, i, oV, oFl, isMale) => {
+        const dPhase = Math.sin((isMale ? sim.female[i].phase : sim.male[(i + 1) % N].phase) - cell.phase);
+        cell.phase = (cell.phase + dt * (TWO_PI * 160 + sim.mateGain * 820 * dPhase) + TWO_PI) % TWO_PI;
+
+        const pPhase = ((sim.t + cell.dutyOffset) % PHYS.pulsePeriod) / PHYS.pulsePeriod;
+        if (cell.burstTimer > 0) cell.burstTimer = Math.max(0, cell.burstTimer - dt);
+        cell.vShard = (pPhase < 0.16 || cell.burstTimer > 0) ? PHYS.VREF : 0;
+
+        const iInj = Math.max(0, cell.vShard - PHYS.Vf - cell.vCache) / PHYS.Rinj;
+        const iBr = sim.mateGain * ((oV - cell.vCache) / 1800 + (oFl ? 0.0022 : 0));
+        if (i === 0 && isMale) sim.lastBridgeMa = iBr * 1000;
+
+        const vLfo = 1.65 + 1.65 * Math.sin(TWO_PI * PHYS.fLfo * sim.t + cell.phase);
+        const iAlu = vLfo > PHYS.V25 ? cell.vCache / PHYS.Ralu : 0;
+        const iLk = cell.vCache / PHYS.Rlk;
+
+        cell.vCmpP = (cell.vCache * PHYS.Rhys + (cell.flushing ? sim.vddRail : 0) * PHYS.Rin) / (PHYS.Rin + PHYS.Rhys);
+        if (!cell.flushing && cell.vCmpP > sim.vThEff) {
+          cell.flushing = true; cell.flash = 1;
+          if (isMale) { sim.totalFlushesA++; flA++; }
+          else { sim.totalFlushesB++; flB++; }
+          sim.syncWindow.push(sim.t);
+          sim.droopV = Math.min(1.1, sim.droopV + 0.036 * sim.droopGain);
+        } else if (cell.flushing && cell.vCache < 0.55) {
+          cell.flushing = false;
+        }
+        const iDump = cell.flushing ? cell.vCache / PHYS.Rdmp : 0;
+        cell.vCache = Math.max(0, Math.min(sim.vddRail + 0.1, cell.vCache + ((iInj + iBr - iLk - iAlu - iDump) / PHYS.Cbin) * dt));
+        if (cell.flash > 0) cell.flash = Math.max(0, cell.flash - dt * 1500);
+      };
+
+      for (let i = 0; i < N; i++) {
+        stepCell(sim.male[i], i, prevF[i], prevFFl[i], true);
+        stepCell(sim.female[i], i, prevM[i], prevMFl[i], false);
+      }
+
+      const cut = sim.t - 0.0012;
+      while (sim.syncWindow.length && sim.syncWindow[0] < cut) sim.syncWindow.shift();
+      sim.coherencePct = Math.min(100, Math.round((sim.syncWindow.length / (N * 1.4)) * 100));
+    }
+
+    // 1. Feel Each Other's Wiggles (coupled safe side-channel nudges)
+    const mult = sim.mode === "demo_glitch" ? 1.8 : (sim.mode === "rhythm_nudge" ? 1.35 : 0.85);
+    if (flA > 0 && sim.mateGain > 0.05) {
+      printerB.phaseOffset += flA * 0.045 * sim.mateGain * mult;
+      printerB.wobble = Math.min(1.6, printerB.wobble + flA * 0.03 * sim.mateGain);
+      printerB.annoyance = Math.min(100, printerB.annoyance + flA * 1.25 * sim.mateGain);
+      if (flA >= 4) logEvent("log-wiggle", `A->B wiggle nudge (${flA} TM flushes shifted B rhythm)`);
+    }
+    if (flB > 0 && sim.mateGain > 0.05) {
+      printerA.phaseOffset -= flB * 0.045 * sim.mateGain * mult;
+      printerA.wobble = Math.min(1.6, printerA.wobble + flB * 0.03 * sim.mateGain);
+      printerA.annoyance = Math.min(100, printerA.annoyance + flB * 1.25 * sim.mateGain);
+      if (flB >= 4) logEvent("log-wiggle", `B->A wiggle nudge (${flB} ND flushes shifted A rhythm)`);
+    }
+
+    // 2. Wait for 'Repeat Annoyance' Before Pausing (hysteresis bucket)
+    const stepAnnoy = (p, label) => {
+      if (p.chatterQueue > 0 && Math.random() < dtReal * 12) {
+        p.chatterQueue--;
+        p.wobble = Math.min(1.6, p.wobble + 0.35);
+        p.annoyance = Math.min(100, p.annoyance + 14);
+      }
+      // Passive leak so single spikes do not trigger PAUSE_HOLD
+      p.annoyance = Math.max(0, p.annoyance - dtReal * 13.5);
+
+      if (!p.pauseHold && p.annoyance >= 100) {
+        p.pauseHold = true;
+        p.holdTimer = 3.2;
+        sim.totalHolds++;
+        logEvent("log-hold", `GPIO_PAUSE_HOLD ASSERTED on Printer ${label} (repeat annoyance overflow; STEP/DIR isolated)`);
+        playTick(240, 0.14, 0.035);
+      } else if (p.pauseHold) {
+        p.holdTimer -= dtReal;
+        p.annoyance = Math.max(0, p.annoyance - dtReal * 24);
+        if (p.holdTimer <= 0) {
+          p.pauseHold = false;
+          p.annoyance = 15;
+          logEvent("log-ok", `GPIO_PAUSE_HOLD RELEASED on Printer ${label} (cooldown complete)`);
+        }
+      }
+    };
+    stepAnnoy(printerA, "A");
+    stepAnnoy(printerB, "B");
+
+    // 3. Play Tug-of-War With Layers
+    const pull = (flB - flA) * 1.15;
+    sim.rope = Math.max(-100, Math.min(100, sim.rope + pull * dtReal * 28));
+    if (sim.rope <= -100) {
+      sim.scoreA++; sim.rope = 0; printerA.auraTimer = 3.5;
+      logEvent("log-tow", `Tug-of-War ROUND WON by Printer A (LED_AURA boost)`);
+      playTick(784, 0.12, 0.03);
+    } else if (sim.rope >= 100) {
+      sim.scoreB++; sim.rope = 0; printerB.auraTimer = 3.5;
+      logEvent("log-tow", `Tug-of-War ROUND WON by Printer B (LED_AURA boost)`);
+      playTick(988, 0.12, 0.03);
+    }
+    sim.leader = sim.rope < -18 ? "A" : (sim.rope > 18 ? "B" : "EVEN");
+
+    // Advance printer toolheads & extrusion trails
+    const stepPrinter = (p, isA) => {
+      if (p.auraTimer > 0) p.auraTimer = Math.max(0, p.auraTimer - dtReal);
+      p.wobble = Math.max(0, p.wobble - dtReal * 1.45);
+      const hasAura = (sim.leader === (isA ? "A" : "B")) || p.auraTimer > 0;
+      const targetFlow = p.pauseHold ? 0.0 : (hasAura ? 1.32 : 1.0) * (sim.vddRail / 3.30);
+      p.flow += (targetFlow - p.flow) * Math.min(1, dtReal * 5);
+
+      if (!p.pauseHold) {
+        const omega = (1.65 + (sim.mode === "rhythm_nudge" ? Math.sin(p.phaseOffset) * 0.45 : 0)) * p.flow * sim.speed;
+        const prevX = 0.5 + Math.cos(p.angle) * (0.22 + 0.11 * Math.sin(p.angle * 3 + p.layer));
+        const prevY = 0.5 + Math.sin(p.angle) * (0.22 + 0.11 * Math.sin(p.angle * 3 + p.layer));
+        p.angle += omega * dtReal;
+        if (p.angle >= TWO_PI * p.layer) {
+          p.layer++;
+          if (p.layer > 6) { p.layer = 1; p.trail = []; }
+        }
+        const jitter = p.wobble * 0.032 * Math.sin(sim.t * 9500 + p.angle * 12);
+        const r = 0.22 + 0.11 * Math.sin(p.angle * 3 + p.layer) + jitter;
+        const nx = 0.5 + Math.cos(p.angle) * r;
+        const ny = 0.5 + Math.sin(p.angle) * r;
+        p.trail.push({ x1: prevX, y1: prevY, x2: nx, y2: ny, aura: hasAura, wobble: p.wobble });
+        if (p.trail.length > 360) p.trail.shift();
+      }
+      p.vibHist[p.vibIdx] = p.pauseHold ? 0 : (Math.sin(sim.t * 8200) * 0.25 + (Math.random() - 0.5) * 0.4) * (0.2 + p.wobble);
+      p.vibIdx = (p.vibIdx + 1) % p.vibHist.length;
+    };
+    stepPrinter(printerA, true);
+    stepPrinter(printerB, false);
+
+    if (audioOn && (flA + flB) > 0) playTick(480 + sim.coherencePct * 4, 0.04, 0.018);
+
+    // Scope sample
+    const k = scope.idx;
+    scope.a[k] = sim.male[0].vCache;
+    scope.b[k] = sim.female[0].vCache;
+    scope.fl[k] = (sim.male[0].flushing || sim.female[0].flushing) ? sim.vddRail : 0;
+    scope.vdd[k] = sim.vddRail;
+    scope.idx = (k + 1) % SCOPE_LEN;
+  }
+
+  // =========================================================================
+  // RENDERERS
+  // =========================================================================
+  const bedACtx = document.getElementById("bedA").getContext("2d");
+  const bedBCtx = document.getElementById("bedB").getContext("2d");
+  const vibACtx = document.getElementById("vibA").getContext("2d");
+  const vibBCtx = document.getElementById("vibB").getContext("2d");
+  const bridgeCtx = document.getElementById("bridgeVizCanvas").getContext("2d");
+  const towCtx = document.getElementById("towCanvas").getContext("2d");
+  const scopeCtx = document.getElementById("scopeCanvas").getContext("2d");
+
+  function drawBed(ctx, p, isA) {
+    const w = ctx.canvas.width, h = ctx.canvas.height;
+    ctx.fillStyle = "#03060c"; ctx.fillRect(0, 0, w, h);
+
+    // Build plate grid
+    ctx.strokeStyle = "rgba(56,189,248,0.12)"; ctx.lineWidth = 1;
+    for (let g = 1; g < 8; g++) {
+      const gx = (g / 8) * w, gy = (g / 8) * h;
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+    }
+
+    // Aura ring if leading tug-of-war
+    const hasAura = sim.leader === (isA ? "A" : "B") || p.auraTimer > 0;
+    if (hasAura) {
+      ctx.strokeStyle = "rgba(56,189,248,0.65)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+    }
+
+    // Extrusion trail
+    for (let i = 0; i < p.trail.length; i++) {
+      const seg = p.trail[i];
+      const alpha = 0.2 + (i / p.trail.length) * 0.8;
+      ctx.strokeStyle = seg.wobble > 0.55
+        ? `rgba(251,113,133,${alpha})`
+        : (seg.aura ? `rgba(56,189,248,${alpha})` : (isA ? `rgba(245,158,11,${alpha})` : `rgba(167,139,250,${alpha})`));
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(seg.x1 * w, seg.y1 * h);
+      ctx.lineTo(seg.x2 * w, seg.y2 * h);
+      ctx.stroke();
+    }
+
+    // Toolhead
+    const last = p.trail[p.trail.length - 1] || { x2: 0.5, y2: 0.5 };
+    const tx = last.x2 * w, ty = last.y2 * h;
+    ctx.fillStyle = p.pauseHold ? "#fb7185" : "#ffffff";
+    ctx.beginPath(); ctx.arc(tx, ty, 6, 0, TWO_PI); ctx.fill();
+    ctx.strokeStyle = p.color; ctx.lineWidth = 2.5; ctx.stroke();
+
+    // HUD text
+    ctx.font = "bold 10px ui-monospace, monospace";
+    ctx.fillStyle = "#bae6fd";
+    ctx.fillText(`LAYER ${p.layer}/6  FLOW ${Math.round(p.flow * 100)}%`, 12, 22);
+    if (p.pauseHold) {
+      ctx.fillStyle = "rgba(15,23,42,0.86)";
+      ctx.fillRect(w * 0.5 - 112, h * 0.5 - 18, 224, 36);
+      ctx.strokeStyle = "#fb7185"; ctx.strokeRect(w * 0.5 - 112, h * 0.5 - 18, 224, 36);
+      ctx.fillStyle = "#fecdd3"; ctx.textAlign = "center";
+      ctx.fillText(`GPIO_PAUSE_HOLD (${p.holdTimer.toFixed(1)}s)`, w * 0.5, h * 0.5 + 4);
+      ctx.textAlign = "left";
+    }
+  }
+
+  function drawVib(ctx, p, color) {
+    const w = ctx.canvas.width, h = ctx.canvas.height;
+    ctx.fillStyle = "#03060c"; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
+    const len = p.vibHist.length;
+    for (let i = 0; i < len; i++) {
+      const v = p.vibHist[(p.vibIdx + i) % len];
+      const x = (i / (len - 1)) * w;
+      const y = h * 0.5 - v * (h * 0.42);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  function drawBridgeViz() {
+    const w = bridgeCtx.canvas.width, h = bridgeCtx.canvas.height;
+    bridgeCtx.fillStyle = "#03060c"; bridgeCtx.fillRect(0, 0, w, h);
+
+    // Left 12x6 TM matrix
+    const mw = w * 0.42, mh = h - 22;
+    const cw = mw / COLS, ch = mh / ROWS;
+    for (let i = 0; i < N; i++) {
+      const c = i % COLS, r = Math.floor(i / COLS);
+      const cell = sim.male[i];
+      bridgeCtx.fillStyle = cell.flushing ? "#fb7185" : `rgba(245,158,11,${0.15 + (cell.vCache / 3.5) * 0.8})`;
+      bridgeCtx.fillRect(8 + c * cw, 14 + r * ch, cw - 1.5, ch - 1.5);
+    }
+
+    // Center bridges
+    bridgeCtx.strokeStyle = "rgba(56,189,248,0.35)";
+    for (let r = 0; r < ROWS; r++) {
+      const y = 14 + (r + 0.5) * ch;
+      bridgeCtx.beginPath(); bridgeCtx.moveTo(8 + mw, y); bridgeCtx.lineTo(w - 8 - mw * 0.55, y); bridgeCtx.stroke();
+    }
+
+    // Right ND polar ring
+    const cx = w - 58, cy = h * 0.54, rIn = 22, rOut = 48;
+    const step = TWO_PI / N;
+    for (let i = 0; i < N; i++) {
+      const cell = sim.female[i];
+      const a0 = i * step, a1 = (i + 1) * step;
+      const rad = rIn + (rOut - rIn) * Math.min(1, cell.vCache / 3.4);
+      bridgeCtx.fillStyle = cell.flushing ? "#38bdf8" : `rgba(167,139,250,${0.2 + (cell.vCache / 3.5) * 0.78})`;
+      bridgeCtx.beginPath();
+      bridgeCtx.moveTo(cx + Math.cos(a0) * rIn, cy + Math.sin(a0) * rIn);
+      bridgeCtx.lineTo(cx + Math.cos(a0) * rad, cy + Math.sin(a0) * rad);
+      bridgeCtx.arc(cx, cy, rad, a0, a1);
+      bridgeCtx.closePath(); bridgeCtx.fill();
+    }
+  }
+
+  function drawTow() {
+    const w = towCtx.canvas.width, h = towCtx.canvas.height;
+    towCtx.fillStyle = "#03060c"; towCtx.fillRect(0, 0, w, h);
+    const mid = w / 2;
+    const mx = mid + (sim.rope / 100) * (w * 0.45);
+    towCtx.strokeStyle = "#334155"; towCtx.lineWidth = 3;
+    towCtx.beginPath(); towCtx.moveTo(10, h / 2); towCtx.lineTo(w - 10, h / 2); towCtx.stroke();
+    towCtx.strokeStyle = sim.rope < 0 ? "#f59e0b" : "#a78bfa"; towCtx.lineWidth = 4;
+    towCtx.beginPath(); towCtx.moveTo(mid, h / 2); towCtx.lineTo(mx, h / 2); towCtx.stroke();
+    towCtx.fillStyle = "#38bdf8"; towCtx.beginPath(); towCtx.arc(mx, h / 2, 7, 0, TWO_PI); towCtx.fill();
+  }
+
+  function drawScope() {
+    const w = scopeCtx.canvas.width, h = scopeCtx.canvas.height;
+    scopeCtx.fillStyle = "#03060c"; scopeCtx.fillRect(0, 0, w, h);
+    const plot = (arr, col, lw) => {
+      scopeCtx.strokeStyle = col; scopeCtx.lineWidth = lw; scopeCtx.beginPath();
+      for (let i = 0; i < SCOPE_LEN; i++) {
+        const idx = (scope.idx + i) % SCOPE_LEN;
+        const x = (i / (SCOPE_LEN - 1)) * w;
+        const y = h - (arr[idx] / 3.8) * (h - 8) - 4;
+        if (i === 0) scopeCtx.moveTo(x, y); else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+    };
+    plot(scope.fl, "rgba(251,113,133,0.45)", 1);
+    plot(scope.vdd, "#34d399", 1.2);
+    plot(scope.b, "#a78bfa", 1.6);
+    plot(scope.a, "#f59e0b", 1.7);
+  }
+
+  // Controls
+  const btnPause = document.getElementById("btnPause");
+  btnPause.addEventListener("click", () => {
+    sim.running = !sim.running;
+    btnPause.textContent = sim.running ? "❚❚ Pause" : "▶ Play";
+    btnPause.classList.toggle("active", sim.running);
+  });
+  document.getElementById("btnReset").addEventListener("click", () => {
+    sim.male = makeBank(0, 0); sim.female = makeBank(Math.PI / 6, 0.00035);
+    sim.totalFlushesA = 0; sim.totalFlushesB = 0; sim.totalHolds = 0; sim.rope = 0; sim.scoreA = 0; sim.scoreB = 0;
+    printerA = makePrinter("A", "#f59e0b", "#38bdf8");
+    printerB = makePrinter("B", "#a78bfa", "#34d399");
+    logEvent("log-ok", "Bridge & both Pi printer beds reset");
+  });
+  document.getElementById("modeSelect").addEventListener("change", (e) => {
+    sim.mode = e.target.value;
+    logEvent("log-ok", `Coupling mode switched to ${sim.mode}`);
+  });
+  document.getElementById("speedSlider").addEventListener("input", (e) => {
+    sim.speed = Number(e.target.value);
+    document.getElementById("speedVal").textContent = sim.speed.toFixed(1) + "x";
+  });
+  document.getElementById("mateSlider").addEventListener("input", (e) => {
+    sim.mateGain = Number(e.target.value);
+    document.getElementById("mateVal").textContent = sim.mateGain.toFixed(2);
+  });
+  document.getElementById("droopSlider").addEventListener("input", (e) => {
+    sim.droopGain = Number(e.target.value);
+    document.getElementById("droopVal").textContent = sim.droopGain.toFixed(2);
+  });
+  document.getElementById("btnAudio").addEventListener("click", () => {
+    if (!audioOn) {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      audioOn = true; playTick(660, 0.08, 0.03);
+    } else audioOn = false;
+    const b = document.getElementById("btnAudio");
+    b.textContent = audioOn ? "🔊 Audio" : "🔇 Audio";
+    b.classList.toggle("active", audioOn);
+  });
+
+  document.getElementById("btnWobbleA").addEventListener("click", () => injectWobble("A", 0.5, false));
+  document.getElementById("btnWobbleB").addEventListener("click", () => injectWobble("B", 0.5, false));
+  document.getElementById("btnChatterA").addEventListener("click", () => injectWobble("A", 0.75, true));
+  document.getElementById("btnChatterB").addEventListener("click", () => injectWobble("B", 0.75, true));
+  document.getElementById("btnResumeA").addEventListener("click", () => { printerA.pauseHold = false; printerA.annoyance = 0; logEvent("log-ok", "Manual RESUME on Printer A"); });
+  document.getElementById("btnResumeB").addEventListener("click", () => { printerB.pauseHold = false; printerB.annoyance = 0; logEvent("log-ok", "Manual RESUME on Printer B"); });
+  document.getElementById("btnClearA").addEventListener("click", () => { printerA.trail = []; printerA.layer = 1; });
+  document.getElementById("btnClearB").addEventListener("click", () => { printerB.trail = []; printerB.layer = 1; });
+  document.getElementById("btnClearLog").addEventListener("click", () => { logEl.innerHTML = ""; });
+
+  logEvent("log-ok", "Initialized 3.3V-clamped TM-ND-144 safe GPIO side-channel POC");
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    if (sim.running) { sim.simClock += dt * sim.speed; stepODE(dt); }
+
+    drawBed(bedACtx, printerA, true);
+    drawBed(bedBCtx, printerB, false);
+    drawVib(vibACtx, printerA, "#f59e0b");
+    drawVib(vibBCtx, printerB, "#a78bfa");
+    drawBridgeViz();
+    drawTow();
+    drawScope();
+
+    document.getElementById("kVdd").textContent = `${sim.vddRail.toFixed(2)} V`;
+    document.getElementById("kVth").textContent = `${sim.vThEff.toFixed(2)} V`;
+    document.getElementById("kCoh").textContent = `${sim.coherencePct}%`;
+    document.getElementById("kBridge").textContent = `${sim.lastBridgeMa.toFixed(2)} mA`;
+    document.getElementById("kFlushA").textContent = String(sim.totalFlushesA);
+    document.getElementById("kFlushB").textContent = String(sim.totalFlushesB);
+    document.getElementById("kHolds").textContent = String(sim.totalHolds);
+
+    const auraA = sim.leader === "A" || printerA.auraTimer > 0;
+    const auraB = sim.leader === "B" || printerB.auraTimer > 0;
+    const elAuraA = document.getElementById("auraA"), elAuraB = document.getElementById("auraB");
+    elAuraA.textContent = auraA ? "AURA: BOOST" : "AURA: IDLE";
+    elAuraA.className = "badge" + (auraA ? " aura" : "");
+    elAuraB.textContent = auraB ? "AURA: BOOST" : "AURA: IDLE";
+    elAuraB.className = "badge" + (auraB ? " aura" : "");
+
+    const elHoldA = document.getElementById("holdA"), elHoldB = document.getElementById("holdB");
+    elHoldA.textContent = printerA.pauseHold ? "GPIO_HOLD: ON" : "GPIO_HOLD: OFF";
+    elHoldA.className = "badge" + (printerA.pauseHold ? " hold" : "");
+    elHoldB.textContent = printerB.pauseHold ? "GPIO_HOLD: ON" : "GPIO_HOLD: OFF";
+    elHoldB.className = "badge" + (printerB.pauseHold ? " hold" : "");
+
+    document.getElementById("flowATxt").textContent = `${Math.round(printerA.flow * 100)}%`;
+    document.getElementById("flowABar").style.width = `${Math.min(100, printerA.flow * 65)}%`;
+    document.getElementById("flowBTxt").textContent = `${Math.round(printerB.flow * 100)}%`;
+    document.getElementById("flowBBar").style.width = `${Math.min(100, printerB.flow * 65)}%`;
+
+    document.getElementById("annoyATxt").textContent = `${Math.round(printerA.annoyance)}%`;
+    document.getElementById("annoyABar").style.width = `${printerA.annoyance}%`;
+    document.getElementById("annoyBTxt").textContent = `${Math.round(printerB.annoyance)}%`;
+    document.getElementById("annoyBBar").style.width = `${printerB.annoyance}%`;
+
+    document.getElementById("hystATxt").textContent = `${Math.round(printerA.annoyance)}/100`;
+    document.getElementById("hystABar").style.width = `${printerA.annoyance}%`;
+    document.getElementById("hystBTxt").textContent = `${Math.round(printerB.annoyance)}/100`;
+    document.getElementById("hystBBar").style.width = `${printerB.annoyance}%`;
+
+    document.getElementById("towScoreTxt").textContent = `A ${sim.scoreA} — ${sim.scoreB} B`;
+    document.getElementById("leaderBadge").textContent = `ROPE: ${sim.rope >= 0 ? "+" : ""}${sim.rope.toFixed(0)}`;
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

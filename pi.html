@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>TM-ND-144: Firefly Sync &amp; Tug-of-War</title>
+<style>
+  :root {
+    --bg: #04070d;
+    --panel: rgba(8, 15, 28, 0.94);
+    --panel-2: rgba(12, 22, 38, 0.95);
+    --stroke: rgba(125, 211, 252, 0.22);
+    --stroke-strong: rgba(56, 189, 248, 0.45);
+    --ink: #e5f1fb;
+    --muted: #7f99b4;
+    --cyan: #38bdf8;
+    --ice: #bae6fd;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; min-height: 100vh;
+    background: radial-gradient(circle at 50% 25%, #0c1a2e 0%, #04070d 78%);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .app {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 10px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 8px 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .dot {
+    width: 10px; height: 10px; border-radius: 3px;
+    background: linear-gradient(135deg, var(--amber), var(--cyan), var(--violet));
+    box-shadow: 0 0 10px rgba(56,189,248,0.75);
+  }
+  .brand h1 {
+    margin: 0; font-size: 13.5px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--ice);
+  }
+  .brand .sub {
+    font-size: 10.5px; color: var(--muted); font-family: ui-monospace, monospace;
+  }
+
+  .mode-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tab-btn {
+    background: rgba(14, 28, 48, 0.9); color: var(--muted);
+    border: 1px solid rgba(125,211,252,0.18); border-radius: 6px;
+    padding: 5px 11px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .tab-btn:hover { color: var(--ink); border-color: var(--stroke-strong); }
+  .tab-btn.active {
+    background: rgba(56,189,248,0.18); color: var(--ice);
+    border-color: var(--cyan); box-shadow: inset 0 0 0 1px rgba(56,189,248,0.28);
+  }
+
+  .top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  button {
+    background: rgba(14, 28, 48, 0.94); color: var(--ink);
+    border: 1px solid var(--stroke); border-radius: 6px;
+    padding: 5px 10px; font-size: 11px; cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  button:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.96); }
+  button:active { transform: translateY(1px); }
+  button.primary { border-color: var(--cyan); color: var(--ice); background: rgba(56,189,248,0.16); }
+  button.amber { border-color: var(--amber); color: #fde68a; background: rgba(245,158,11,0.15); }
+  button.violet { border-color: var(--violet); color: #ddd6fe; background: rgba(167,139,250,0.15); }
+  button.rose { border-color: var(--rose); color: #fecdd3; background: rgba(251,113,133,0.15); }
+  button.active { border-color: var(--emerald); color: var(--emerald); background: rgba(52,211,153,0.15); }
+
+  input[type="range"] { width: 88px; accent-color: var(--cyan); cursor: pointer; }
+
+  /* Telemetry Strip */
+  .telemetry-bar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi .k { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.09em; display: block; }
+  .kpi .v { font-size: 13px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--ice); }
+
+  /* Workspace Grid */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 290px;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .stage-card, .ctrl-card {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+  }
+
+  .mode-view { display: none; flex-direction: column; gap: 8px; flex: 1; }
+  .mode-view.active { display: flex; }
+
+  .stage-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .stage-title {
+    font-size: 11px; letter-spacing: 0.11em; text-transform: uppercase;
+    font-weight: 700; color: var(--cyan);
+  }
+  .badge {
+    font-size: 10px; font-family: ui-monospace, monospace;
+    padding: 2px 7px; border-radius: 4px;
+    background: rgba(14,28,48,0.9); border: 1px solid rgba(125,211,252,0.2); color: var(--ice);
+  }
+
+  #fireflyCanvas {
+    width: 100%;
+    height: 430px;
+    display: block;
+    background: #03060c;
+    border: 1px solid rgba(56,189,248,0.22);
+    border-radius: 8px;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  /* Tug-of-War Arena */
+  .tow-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 8px;
+    align-items: center;
+  }
+  .side-box {
+    background: var(--panel-2);
+    border: 1px solid rgba(125,211,252,0.18);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .side-box.p1 { border-color: rgba(245,158,11,0.42); }
+  .side-box.p2 { border-color: rgba(167,139,250,0.42); }
+  .side-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+  .side-box.p1 .side-title { color: var(--amber); }
+  .side-box.p2 .side-title { color: var(--violet); }
+
+  .score-center {
+    text-align: center;
+    background: #03060c;
+    border: 1px solid rgba(56,189,248,0.28);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-family: ui-monospace, monospace;
+  }
+  .score-center .big { font-size: 18px; font-weight: 800; color: var(--ice); }
+  .score-center .sub { font-size: 9.5px; color: var(--muted); }
+
+  .rope-track {
+    position: relative;
+    width: 100%;
+    height: 92px;
+    background: #03060c;
+    border: 1px solid rgba(56,189,248,0.26);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  #towCanvas { width: 100%; height: 100%; display: block; }
+
+  .tow-banks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .bank-canvas {
+    width: 100%;
+    height: 226px;
+    display: block;
+    background: #03060c;
+    border: 1px solid rgba(125,211,252,0.18);
+    border-radius: 8px;
+  }
+  .tow-pads {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .pad-btn {
+    padding: 10px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    touch-action: manipulation;
+  }
+
+  /* Right Controls */
+  .ctrl-group {
+    background: var(--panel-2);
+    border: 1px solid rgba(125,211,252,0.15);
+    border-radius: 8px;
+    padding: 8px 9px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .ctrl-title {
+    font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.12em;
+    color: var(--cyan); font-weight: 700;
+  }
+  .ctrl-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 10.5px; color: var(--muted);
+  }
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .hint { font-size: 9.5px; color: var(--muted); font-family: ui-monospace, monospace; line-height: 1.4; }
+
+  /* Oscilloscope */
+  .scope-panel {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 8px 11px;
+    display: grid;
+    grid-template-columns: 1fr 290px;
+    gap: 10px;
+    align-items: center;
+  }
+  #scopeCanvas {
+    width: 100%; height: 104px; display: block;
+    background: #03060c; border: 1px solid rgba(56,189,248,0.2); border-radius: 6px;
+  }
+  .legend-tags {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    font-family: ui-monospace, monospace; font-size: 10px; color: var(--ink);
+  }
+  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+
+  @media (max-width: 1080px) {
+    .telemetry-bar { grid-template-columns: repeat(3, 1fr); }
+    .workspace { grid-template-columns: 1fr; }
+    .scope-panel { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .telemetry-bar { grid-template-columns: repeat(2, 1fr); }
+    .tow-header { grid-template-columns: 1fr; }
+    .tow-banks { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>TM-ND-144: Firefly Sync &amp; Tug-of-War</h1>
+        <div class="sub">Coupled Leaky Integrate-and-Fire (LIF) ODE Engine • 72 Mated Pairs (144 Wells)</div>
+      </div>
+    </div>
+
+    <div class="mode-tabs" role="tablist">
+      <button class="tab-btn active" data-mode="firefly">1. Firefly Sync</button>
+      <button class="tab-btn" data-mode="tug">2. Tug-of-War</button>
+    </div>
+
+    <div class="top-actions">
+      <button id="btnAudio">🔇 Audio Synth: Off</button>
+      <button id="btnPause" class="active">❚❚ Pause</button>
+      <button id="btnReset" class="primary">↻ Reset</button>
+    </div>
+  </header>
+
+  <!-- Shared Live Telemetry -->
+  <section class="telemetry-bar">
+    <div class="kpi"><span class="k">VDD_RAIL</span><span class="v" id="kVdd" style="color:#34d399">5.00 V</span></div>
+    <div class="kpi"><span class="k">COHERENCE</span><span class="v" id="kCoh" style="color:#38bdf8">0%</span></div>
+    <div class="kpi"><span class="k">BRIDGE I</span><span class="v" id="kBridge" style="color:#f59e0b">0.00 mA</span></div>
+    <div class="kpi"><span class="k">TOTAL FLUSHES</span><span class="v" id="kFlush" style="color:#fb7185">0</span></div>
+    <div class="kpi"><span class="k">T_CACHE [0]</span><span class="v" id="kMaleV" style="color:#f59e0b">0.00 V</span></div>
+    <div class="kpi"><span class="k">S_CACHE [0]</span><span class="v" id="kFemV" style="color:#a78bfa">0.00 V</span></div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Stage -->
+    <section class="stage-card">
+      <!-- Mode 1: Firefly Sync -->
+      <div id="view-firefly" class="mode-view active">
+        <div class="stage-head">
+          <span class="stage-title">12×6 Coupled Matrix + ND-72 Polar Ring (Click/Drag to Excite)</span>
+          <span class="badge" id="syncBadge">PHASE LOCK: 0%</span>
+        </div>
+        <canvas id="fireflyCanvas" width="960" height="430"></canvas>
+      </div>
+
+      <!-- Mode 2: Tug-of-War -->
+      <div id="view-tug" class="mode-view">
+        <div class="tow-header">
+          <div class="side-box p1">
+            <div class="flex items-center justify-between">
+              <span class="side-title">TM-72 Male Core (P1)</span>
+              <label style="font-size:10px;color:#fde68a;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="p1Auto" type="checkbox" style="accent-color:#f59e0b;cursor:pointer;" /> P1 Auto
+              </label>
+            </div>
+            <div class="hint" id="p1Stat">Flushes: 0 • Pull: +0.00</div>
+          </div>
+
+          <div class="score-center">
+            <div class="big" id="towScore">0 — 0</div>
+            <div class="sub" id="towRound">ROUND 1 • FIRST TO ±100</div>
+          </div>
+
+          <div class="side-box p2">
+            <div class="flex items-center justify-between">
+              <span class="side-title">ND-72 Female Ring (P2)</span>
+              <label style="font-size:10px;color:#ddd6fe;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="p2Auto" type="checkbox" checked style="accent-color:#a78bfa;cursor:pointer;" /> P2 Auto
+              </label>
+            </div>
+            <div class="hint" id="p2Stat">Flushes: 0 • Pull: +0.00</div>
+          </div>
+        </div>
+
+        <div class="rope-track">
+          <canvas id="towCanvas" width="960" height="92"></canvas>
+        </div>
+
+        <div class="tow-banks">
+          <canvas id="p1BankCanvas" class="bank-canvas" width="460" height="226"></canvas>
+          <canvas id="p2BankCanvas" class="bank-canvas" width="460" height="226"></canvas>
+        </div>
+
+        <div class="tow-pads">
+          <button id="btnP1Burst" class="pad-btn amber">⚡ P1 Burst (A / Space)</button>
+          <button id="btnP2Burst" class="pad-btn violet">⚡ P2 Burst (L / Enter)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Controls -->
+    <aside class="ctrl-card">
+      <div class="ctrl-group">
+        <div class="ctrl-title">Coupled LIF Parameters</div>
+        <div class="ctrl-row">
+          <label for="mateSlider">Mate / Coupling: <strong id="mateVal" style="color:#bae6fd">0.65</strong></label>
+          <input id="mateSlider" type="range" min="0" max="1.2" step="0.05" value="0.65" />
+        </div>
+        <div class="ctrl-row">
+          <label for="spreadSlider">LFO Spread: <strong id="spreadVal" style="color:#bae6fd">0.35</strong></label>
+          <input id="spreadSlider" type="range" min="0" max="1.5" step="0.05" value="0.35" />
+        </div>
+        <div class="ctrl-row">
+          <label for="droopSlider">Rail Droop: <strong id="droopVal" style="color:#bae6fd">0.50</strong></label>
+          <input id="droopSlider" type="range" min="0" max="1.2" step="0.05" value="0.50" />
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-title">Stimulus &amp; Match Actions</div>
+        <div class="btn-grid">
+          <button id="btnAutoSync" class="primary">✨ Auto-Sync Burst</button>
+          <button id="btnScatter" class="rose">💥 Scatter Phases</button>
+          <button id="btnResetMatch">🏁 Reset Match</button>
+          <button id="btnChimeTest">🔔 Test Chime</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-title">How It Works</div>
+        <div class="hint">
+          • <strong>V_SHARD</strong> injects charge through a 0.65 V diode into <strong>Cbin (470 nF)</strong>.<br/>
+          • Crossing <strong>VTH (3.6 V)</strong> fires <strong>BUS_FLUSH</strong>, dumps the bucket, and droops <strong>VDD_RAIL</strong>.<br/>
+          • <strong>Firefly Sync:</strong> Bridges pull neighbor phases into lockstep.<br/>
+          • <strong>Tug-of-War:</strong> Each side's flushes pull the rope marker.
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Dual-Trace Oscilloscope -->
+  <section class="scope-panel">
+    <canvas id="scopeCanvas" width="960" height="104"></canvas>
+    <div class="flex flex-col gap-1.5">
+      <div class="legend-tags">
+        <span><i class="sw" style="background:#f59e0b"></i>T_CACHE [0]</span>
+        <span><i class="sw" style="background:#a78bfa"></i>S_CACHE [0]</span>
+        <span><i class="sw" style="background:#fb7185"></i>mFlush</span>
+        <span><i class="sw" style="background:#38bdf8"></i>fFlush</span>
+      </div>
+      <div class="hint">Live trace of pair 00 across sub-stepped LIF ODE integration.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. SHARED LIF ODE ENGINE (72 Mated Pairs = 144 Wells)
+  // =========================================================================
+  const N = 72;
+  const COLS = 12;
+  const ROWS = 6;
+  const TWO_PI = Math.PI * 2;
+
+  const PHYS = {
+    VREF: 5.0,
+    VTH: 3.6,
+    V25: 2.5,
+    VDD_RAW: 5.0,
+    Rd: 100.0,
+    Cd: 10e-6,
+    Rinj: 300.0,
+    Cbin: 470e-9,
+    Rlk: 22000.0,
+    Ralu: 2000.0,
+    Rdmp: 100.0,
+    Rin: 10000.0,
+    Rhys: 100000.0,
+    Vf: 0.65,
+    fDith: 330.0,
+    fLfo: 100.0,
+    pulsePeriod: 0.001
+  };
+
+  const makeBank = (phaseOffset, dutyShift, scatter = 1) =>
+    Array.from({ length: N }, (_, i) => ({
+      id: i,
+      phase: ((i / N) * TWO_PI * scatter + phaseOffset) % TWO_PI,
+      dutyOffset: (i * 0.00017 + dutyShift) % PHYS.pulsePeriod,
+      vCache: ((i * 3) % 7) * 0.35,
+      vShard: 0,
+      vAluGate: 0,
+      vCmpP: 0,
+      flushing: false,
+      burstTimer: 0,
+      flash: 0
+    }));
+
+  const sim = {
+    mode: "firefly",
+    running: true,
+    t: 0,
+    vddRail: 5.0,
+    droopV: 0,
+    vThEff: PHYS.VTH,
+    mateGain: 0.65,
+    lfoSpread: 0.35,
+    droopGain: 0.50,
+    totalFlushes: 0,
+    p1Flushes: 0,
+    p2Flushes: 0,
+    syncWindow: [],
+    coherencePct: 0,
+    lastBridgeMa: 0,
+    male: makeBank(0, 0, 1),
+    female: makeBank(Math.PI / 6, 0.00035, 1)
+  };
+
+  const tow = {
+    pos: 0,          // -100 (P1 wins) to +100 (P2 wins)
+    vel: 0,
+    scoreP1: 0,
+    scoreP2: 0,
+    round: 1,
+    p1Auto: false,
+    p2Auto: true,
+    aiTimer: 0.35,
+    bannerTimer: 0,
+    bannerText: ""
+  };
+
+  const SCOPE_LEN = 260;
+  const scope = {
+    m: new Float32Array(SCOPE_LEN),
+    f: new Float32Array(SCOPE_LEN),
+    mf: new Float32Array(SCOPE_LEN),
+    ff: new Float32Array(SCOPE_LEN),
+    idx: 0
+  };
+
+  // =========================================================================
+  // 2. WEB AUDIO CHIME / FLUSH SYNTH
+  // =========================================================================
+  let audioCtx = null;
+  let audioOn = false;
+  let lastChimeTime = 0;
+
+  function playChime(freq = 520, dur = 0.08, vol = 0.035) {
+    if (!audioOn || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    if (now - lastChimeTime < 0.045) return;
+    lastChimeTime = now;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(vol, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.01);
+  }
+
+  function toggleAudio() {
+    if (!audioOn) {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        audioOn = true;
+        playChime(660, 0.12, 0.04);
+      } catch {
+        audioOn = false;
+      }
+    } else {
+      audioOn = false;
+    }
+    const btn = document.getElementById("btnAudio");
+    btn.textContent = audioOn ? "🔊 Audio Synth: On" : "🔇 Audio Synth: Off";
+    btn.classList.toggle("active", audioOn);
+  }
+
+  // =========================================================================
+  // 3. STIMULUS & ODE STEPPING
+  // =========================================================================
+  function exciteCell(bank, idx, boost = 1.45) {
+    const cell = bank[idx % N];
+    cell.vCache = Math.min(PHYS.VREF + 0.2, cell.vCache + boost);
+    cell.burstTimer = Math.max(cell.burstTimer, 0.0024);
+  }
+
+  function triggerBurst(side, count = 18, boost = 1.25) {
+    const base = Math.floor(Math.random() * N);
+    for (let k = 0; k < count; k++) {
+      const idx = (base + k) % N;
+      if (side === "male" || side === "both") exciteCell(sim.male, idx, boost);
+      if (side === "female" || side === "both") exciteCell(sim.female, idx, boost);
+    }
+  }
+
+  function scatterPhases() {
+    for (let i = 0; i < N; i++) {
+      sim.male[i].phase = Math.random() * TWO_PI;
+      sim.female[i].phase = Math.random() * TWO_PI;
+      sim.male[i].vCache = Math.random() * 2.2;
+      sim.female[i].vCache = Math.random() * 2.2;
+      sim.male[i].flushing = false;
+      sim.female[i].flushing = false;
+    }
+  }
+
+  function stepODE(dtReal) {
+    const totalDt = dtReal * 0.0022;
+    const subSteps = 10;
+    const dt = totalDt / subSteps;
+
+    let frameMFlush = 0;
+    let frameFFlush = 0;
+
+    for (let s = 0; s < subSteps; s++) {
+      sim.t += dt;
+      sim.droopV += (0 - sim.droopV) * Math.min(1, dt / 0.0009);
+      sim.vThEff = PHYS.VTH + sim.droopV * (0.6 * sim.droopGain);
+
+      const vDith = 0.22 * Math.sin(TWO_PI * PHYS.fDith * sim.t);
+      const vRaw = PHYS.VDD_RAW + vDith - sim.droopV * (0.85 * sim.droopGain);
+      sim.vddRail += ((vRaw - sim.vddRail) / (PHYS.Rd * PHYS.Cd)) * dt;
+      sim.vddRail = Math.max(2.6, Math.min(5.5, sim.vddRail));
+
+      const prevM = new Float32Array(N);
+      const prevF = new Float32Array(N);
+      const prevMFl = new Uint8Array(N);
+      const prevFFl = new Uint8Array(N);
+      for (let i = 0; i < N; i++) {
+        prevM[i] = sim.male[i].vCache;
+        prevF[i] = sim.female[i].vCache;
+        prevMFl[i] = sim.male[i].flushing ? 1 : 0;
+        prevFFl[i] = sim.female[i].flushing ? 1 : 0;
+      }
+
+      const stepCell = (cell, i, otherV, otherFl, isMale) => {
+        // Kuramoto-like harmonic pull toward neighbor / mated bank
+        const targetPhase = isMale
+          ? sim.female[i].phase
+          : sim.male[(i + 1) % N].phase;
+        const dPhase = Math.sin(targetPhase - cell.phase);
+        cell.phase = (cell.phase + dt * (TWO_PI * 180 + sim.mateGain * 950 * dPhase) + TWO_PI) % TWO_PI;
+
+        const pPhase = ((sim.t + cell.dutyOffset) % PHYS.pulsePeriod) / PHYS.pulsePeriod;
+        if (cell.burstTimer > 0) cell.burstTimer = Math.max(0, cell.burstTimer - dt);
+        const autoPulse = sim.mode === "firefly" && pPhase < 0.22;
+        cell.vShard = (autoPulse || cell.burstTimer > 0) ? PHYS.VREF : 0;
+
+        const vDrop = cell.vShard - PHYS.Vf - cell.vCache;
+        const iInj = vDrop > 0 ? vDrop / PHYS.Rinj : 0;
+
+        const iBridge = sim.mateGain * ((otherV - cell.vCache) / 1800.0 + (otherFl ? 0.0026 : 0));
+        if (i === 0 && isMale) sim.lastBridgeMa = iBridge * 1000;
+
+        const freqMod = 1 + (i / N - 0.5) * sim.lfoSpread;
+        const vLfo = 2.5 + 2.5 * Math.sin(TWO_PI * PHYS.fLfo * freqMod * sim.t + cell.phase);
+        cell.vAluGate = vLfo > PHYS.V25 ? sim.vddRail : 0;
+        const iAlu = cell.vAluGate > 2.5 ? cell.vCache / PHYS.Ralu : 0;
+        const iLeak = cell.vCache / PHYS.Rlk;
+
+        const vOut = cell.flushing ? sim.vddRail : 0;
+        cell.vCmpP = (cell.vCache * PHYS.Rhys + vOut * PHYS.Rin) / (PHYS.Rin + PHYS.Rhys);
+
+        if (!cell.flushing && cell.vCmpP > sim.vThEff) {
+          cell.flushing = true;
+          cell.flash = 1.0;
+          sim.totalFlushes++;
+          if (isMale) { sim.p1Flushes++; frameMFlush++; }
+          else { sim.p2Flushes++; frameFFlush++; }
+          sim.syncWindow.push(sim.t);
+          sim.droopV = Math.min(1.5, sim.droopV + 0.048 * sim.droopGain);
+        } else if (cell.flushing && cell.vCache < 0.85) {
+          cell.flushing = false;
+        }
+
+        const iDump = cell.flushing ? cell.vCache / PHYS.Rdmp : 0;
+        const iNet = iInj + iBridge - iLeak - iAlu - iDump;
+        cell.vCache = Math.max(0, Math.min(sim.vddRail + 0.15, cell.vCache + (iNet / PHYS.Cbin) * dt));
+        if (cell.flash > 0) cell.flash = Math.max(0, cell.flash - dt * 1500);
+      };
+
+      for (let i = 0; i < N; i++) {
+        stepCell(sim.male[i], i, prevF[i], prevFFl[i], true);
+        stepCell(sim.female[i], i, prevM[i], prevMFl[i], false);
+      }
+
+      const cutoff = sim.t - 0.0012;
+      while (sim.syncWindow.length && sim.syncWindow[0] < cutoff) sim.syncWindow.shift();
+      sim.coherencePct = Math.min(100, Math.round((sim.syncWindow.length / (N * 1.4)) * 100));
+    }
+
+    // Audio feedback on flushes / coherence
+    if (audioOn && (frameMFlush + frameFFlush) > 0) {
+      const baseFreq = sim.coherencePct > 72 ? 880 : (frameMFlush > frameFFlush ? 440 : 587);
+      playChime(baseFreq, 0.07, 0.025);
+    }
+
+    // Tug-of-War physics
+    if (sim.mode === "tug") {
+      if (tow.bannerTimer > 0) tow.bannerTimer = Math.max(0, tow.bannerTimer - dtReal);
+      if (tow.p1Auto) {
+        tow.aiTimer -= dtReal;
+        if (tow.aiTimer <= 0) {
+          triggerBurst("male", 14, 1.15);
+          tow.aiTimer = 0.24 + Math.random() * 0.22;
+        }
+      }
+      if (tow.p2Auto) {
+        if (Math.random() < dtReal * 4.6) triggerBurst("female", 12, 1.1);
+      }
+
+      const pull = (frameFFlush - frameMFlush) * 0.95;
+      tow.vel += pull * dtReal * 26;
+      tow.vel *= Math.pow(0.22, dtReal);
+      tow.pos += tow.vel * dtReal * 18;
+
+      if (tow.pos <= -100) {
+        tow.scoreP1++;
+        tow.round++;
+        tow.pos = 0; tow.vel = 0;
+        tow.bannerTimer = 1.6;
+        tow.bannerText = "TM-72 MALE CORE (P1) WINS ROUND!";
+        playChime(784, 0.22, 0.05);
+      } else if (tow.pos >= 100) {
+        tow.scoreP2++;
+        tow.round++;
+        tow.pos = 0; tow.vel = 0;
+        tow.bannerTimer = 1.6;
+        tow.bannerText = "ND-72 FEMALE RING (P2) WINS ROUND!";
+        playChime(988, 0.22, 0.05);
+      }
+    }
+
+    // Record oscilloscope
+    const k = scope.idx;
+    scope.m[k] = sim.male[0].vCache;
+    scope.f[k] = sim.female[0].vCache;
+    scope.mf[k] = sim.male[0].flushing ? sim.vddRail : 0;
+    scope.ff[k] = sim.female[0].flushing ? sim.vddRail : 0;
+    scope.idx = (k + 1) % SCOPE_LEN;
+  }
+
+  // =========================================================================
+  // 4. CANVAS RENDERERS (Firefly Sync, Tug-of-War, Banks, Oscilloscope)
+  // =========================================================================
+  const fCanvas = document.getElementById("fireflyCanvas");
+  const fCtx = fCanvas.getContext("2d");
+  const tCanvas = document.getElementById("towCanvas");
+  const tCtx = tCanvas.getContext("2d");
+  const p1BankCtx = document.getElementById("p1BankCanvas").getContext("2d");
+  const p2BankCtx = document.getElementById("p2BankCanvas").getContext("2d");
+  const sCtx = document.getElementById("scopeCanvas").getContext("2d");
+
+  let matrixRect = { x: 40, y: 56, w: 470, h: 318 };
+
+  function drawFirefly() {
+    const w = fCanvas.width, h = fCanvas.height;
+    fCtx.fillStyle = "#03060c";
+    fCtx.fillRect(0, 0, w, h);
+
+    // Left: 12x6 Coupled Matrix
+    matrixRect = { x: 36, y: 54, w: w * 0.52, h: h - 94 };
+    const cw = matrixRect.w / COLS;
+    const ch = matrixRect.h / ROWS;
+
+    fCtx.font = "bold 11px ui-monospace, monospace";
+    fCtx.fillStyle = "#f59e0b";
+    fCtx.fillText("TM-72 COUPLED MATRIX (12×6)", matrixRect.x, 34);
+
+    for (let i = 0; i < N; i++) {
+      const col = i % COLS;
+      const row = Math.floor(i / COLS);
+      const x = matrixRect.x + col * cw;
+      const y = matrixRect.y + row * ch;
+      const m = sim.male[i];
+      const charge = Math.min(1, m.vCache / PHYS.VREF);
+      const glow = m.flushing ? 1 : m.flash;
+
+      fCtx.fillStyle = glow > 0.25
+        ? `rgba(251, 113, 133, ${0.45 + glow * 0.55})`
+        : `rgba(245, 158, 11, ${0.10 + charge * 0.55})`;
+      fCtx.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+
+      fCtx.strokeStyle = m.flushing ? "#fecdd3" : "rgba(245,158,11,0.32)";
+      fCtx.lineWidth = 1;
+      fCtx.strokeRect(x + 2, y + 2, cw - 4, ch - 4);
+
+      // Phase indicator dot
+      const px = x + cw * 0.5 + Math.cos(m.phase) * (Math.min(cw, ch) * 0.22);
+      const py = y + ch * 0.5 + Math.sin(m.phase) * (Math.min(cw, ch) * 0.22);
+      fCtx.fillStyle = glow > 0.25 ? "#ffffff" : "#fde68a";
+      fCtx.beginPath();
+      fCtx.arc(px, py, glow > 0.25 ? 4.2 : 2.5, 0, TWO_PI);
+      fCtx.fill();
+    }
+
+    // Right: ND-72 Polar Ring
+    const cx = w * 0.77;
+    const cy = h * 0.52;
+    const rIn = 82;
+    const rMax = 152;
+
+    fCtx.fillStyle = "#a78bfa";
+    fCtx.fillText("ND-72 POLAR RING", cx - 58, 34);
+
+    fCtx.strokeStyle = "rgba(167,139,250,0.22)";
+    fCtx.beginPath();
+    fCtx.arc(cx, cy, rIn, 0, TWO_PI);
+    fCtx.stroke();
+
+    const step = TWO_PI / N;
+    for (let i = 0; i < N; i++) {
+      const f = sim.female[i];
+      const a0 = i * step + 0.015;
+      const a1 = (i + 1) * step - 0.015;
+      const load = Math.min(1, f.vCache / PHYS.VREF);
+      const rOut = rIn + (rMax - rIn) * (0.2 + load * 0.8);
+      const hot = f.flushing || f.flash > 0.25;
+
+      fCtx.fillStyle = hot ? "#fb7185" : `rgba(167,139,250,${0.25 + load * 0.72})`;
+      fCtx.beginPath();
+      fCtx.moveTo(cx + Math.cos(a0) * rIn, cy + Math.sin(a0) * rIn);
+      fCtx.lineTo(cx + Math.cos(a0) * rOut, cy + Math.sin(a0) * rOut);
+      fCtx.arc(cx, cy, rOut, a0, a1);
+      fCtx.lineTo(cx + Math.cos(a1) * rIn, cy + Math.sin(a1) * rIn);
+      fCtx.arc(cx, cy, rIn, a1, a0, true);
+      fCtx.closePath();
+      fCtx.fill();
+    }
+
+    // Center coherence readout
+    fCtx.fillStyle = "#bae6fd";
+    fCtx.font = "bold 20px ui-monospace, monospace";
+    fCtx.textAlign = "center";
+    fCtx.fillText(`${sim.coherencePct}%`, cx, cy + 5);
+    fCtx.font = "9px ui-monospace, monospace";
+    fCtx.fillStyle = "#7f99b4";
+    fCtx.fillText("COHERENCE", cx, cy + 20);
+    fCtx.textAlign = "left";
+  }
+
+  function drawBankMini(ctx, bank, accentHex, label) {
+    const w = ctx.canvas.width, h = ctx.canvas.height;
+    ctx.fillStyle = "#03060c";
+    ctx.fillRect(0, 0, w, h);
+    ctx.font = "bold 10px ui-monospace, monospace";
+    ctx.fillStyle = accentHex;
+    ctx.fillText(label, 10, 16);
+
+    const cols = 12, rows = 6;
+    const cw = (w - 20) / cols;
+    const ch = (h - 30) / rows;
+    for (let i = 0; i < N; i++) {
+      const c = colOf(i), r = rowOf(i);
+      const cell = bank[i];
+      const charge = Math.min(1, cell.vCache / PHYS.VREF);
+      const hot = cell.flushing || cell.flash > 0.25;
+      ctx.fillStyle = hot ? "#fb7185" : (accentHex === "#f59e0b"
+        ? `rgba(245,158,11,${0.12 + charge * 0.78})`
+        : `rgba(167,139,250,${0.12 + charge * 0.78})`);
+      ctx.fillRect(10 + c * cw + 1, 24 + r * ch + 1, cw - 3, ch - 3);
+    }
+  }
+  const colOf = (i) => i % COLS;
+  const rowOf = (i) => Math.floor(i / COLS);
+
+  function drawTow() {
+    const w = tCanvas.width, h = tCanvas.height;
+    tCtx.fillStyle = "#03060c";
+    tCtx.fillRect(0, 0, w, h);
+
+    const mid = w / 2;
+    // Left / Right zones
+    tCtx.fillStyle = "rgba(245,158,11,0.08)";
+    tCtx.fillRect(0, 0, mid, h);
+    tCtx.fillStyle = "rgba(167,139,250,0.08)";
+    tCtx.fillRect(mid, 0, mid, h);
+
+    // Center zero line & goal markers
+    tCtx.strokeStyle = "rgba(186,230,253,0.35)";
+    tCtx.setLineDash([5, 5]);
+    tCtx.beginPath(); tCtx.moveTo(mid, 0); tCtx.lineTo(mid, h); tCtx.stroke();
+    tCtx.setLineDash([]);
+
+    // Rope
+    const markerX = mid + (tow.pos / 100) * (w * 0.44);
+    tCtx.strokeStyle = "#e2eef8";
+    tCtx.lineWidth = 5;
+    tCtx.beginPath(); tCtx.moveTo(26, h / 2); tCtx.lineTo(w - 26, h / 2); tCtx.stroke();
+
+    // Active pull tint
+    tCtx.strokeStyle = tow.pos < 0 ? "#f59e0b" : "#a78bfa";
+    tCtx.lineWidth = 6;
+    tCtx.beginPath(); tCtx.moveTo(mid, h / 2); tCtx.lineTo(markerX, h / 2); tCtx.stroke();
+
+    // Marker node
+    tCtx.fillStyle = "#fb7185";
+    tCtx.beginPath(); tCtx.arc(markerX, h / 2, 16, 0, TWO_PI); tCtx.fill();
+    tCtx.strokeStyle = "#ffffff";
+    tCtx.lineWidth = 2.5;
+    tCtx.stroke();
+
+    tCtx.fillStyle = "#bae6fd";
+    tCtx.font = "bold 10px ui-monospace, monospace";
+    tCtx.fillText("P1 GOAL (-100)", 12, 18);
+    tCtx.textAlign = "right";
+    tCtx.fillText("P2 GOAL (+100)", w - 12, 18);
+    tCtx.textAlign = "left";
+
+    if (tow.bannerTimer > 0) {
+      tCtx.fillStyle = "rgba(4,7,13,0.84)";
+      tCtx.fillRect(mid - 190, h / 2 - 18, 380, 36);
+      tCtx.strokeStyle = "#38bdf8";
+      tCtx.strokeRect(mid - 190, h / 2 - 18, 380, 36);
+      tCtx.fillStyle = "#ffffff";
+      tCtx.font = "bold 13px ui-monospace, monospace";
+      tCtx.textAlign = "center";
+      tCtx.fillText(tow.bannerText, mid, h / 2 + 5);
+      tCtx.textAlign = "left";
+    }
+  }
+
+  function drawScope() {
+    const w = sCtx.canvas.width, h = sCtx.canvas.height;
+    sCtx.fillStyle = "#03060c";
+    sCtx.fillRect(0, 0, w, h);
+
+    // Threshold line (3.6V)
+    const vthY = h - (PHYS.VTH / 5.5) * (h - 10) - 5;
+    sCtx.strokeStyle = "rgba(251,113,133,0.28)";
+    sCtx.setLineDash([4, 4]);
+    sCtx.beginPath(); sCtx.moveTo(0, vthY); sCtx.lineTo(w, vthY); sCtx.stroke();
+    sCtx.setLineDash([]);
+
+    const plot = (arr, color, lw) => {
+      sCtx.strokeStyle = color; sCtx.lineWidth = lw; sCtx.beginPath();
+      for (let i = 0; i < SCOPE_LEN; i++) {
+        const idx = (scope.idx + i) % SCOPE_LEN;
+        const x = (i / (SCOPE_LEN - 1)) * w;
+        const y = h - (arr[idx] / 5.5) * (h - 10) - 5;
+        if (i === 0) sCtx.moveTo(x, y); else sCtx.lineTo(x, y);
+      }
+      sCtx.stroke();
+    };
+    plot(scope.mf, "rgba(251,113,133,0.45)", 1.1);
+    plot(scope.ff, "rgba(56,189,248,0.45)", 1.1);
+    plot(scope.f, "#a78bfa", 1.7);
+    plot(scope.m, "#f59e0b", 1.9);
+  }
+
+  // =========================================================================
+  // 5. CONTROLS, POINTER STIMULUS & KEYBOARD
+  // =========================================================================
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      sim.mode = btn.dataset.mode;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+      document.getElementById("view-firefly").classList.toggle("active", sim.mode === "firefly");
+      document.getElementById("view-tug").classList.toggle("active", sim.mode === "tug");
+    });
+  });
+
+  fCanvas.addEventListener("pointerdown", (e) => {
+    const r = fCanvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) * (fCanvas.width / r.width);
+    const y = (e.clientY - r.top) * (fCanvas.height / r.height);
+    if (x >= matrixRect.x && x <= matrixRect.x + matrixRect.w && y >= matrixRect.y && y <= matrixRect.y + matrixRect.h) {
+      const col = Math.min(COLS - 1, Math.max(0, Math.floor(((x - matrixRect.x) / matrixRect.w) * COLS)));
+      const row = Math.min(ROWS - 1, Math.max(0, Math.floor(((y - matrixRect.y) / matrixRect.h) * ROWS)));
+      const idx = row * COLS + col;
+      exciteCell(sim.male, idx, 2.2);
+      exciteCell(sim.female, idx, 1.7);
+      playChime(620 + (idx % 12) * 35, 0.07, 0.03);
+    } else {
+      triggerBurst("both", 16, 1.5);
+    }
+  });
+
+  document.getElementById("btnAudio").addEventListener("click", toggleAudio);
+  const btnPause = document.getElementById("btnPause");
+  btnPause.addEventListener("click", () => {
+    sim.running = !sim.running;
+    btnPause.textContent = sim.running ? "❚❚ Pause" : "▶ Run";
+    btnPause.classList.toggle("active", sim.running);
+  });
+  document.getElementById("btnReset").addEventListener("click", () => {
+    sim.male = makeBank(0, 0, 1);
+    sim.female = makeBank(Math.PI / 6, 0.00035, 1);
+    sim.totalFlushes = 0; sim.p1Flushes = 0; sim.p2Flushes = 0; sim.droopV = 0; sim.vddRail = 5.0;
+    tow.pos = 0; tow.vel = 0; tow.scoreP1 = 0; tow.scoreP2 = 0; tow.round = 1;
+  });
+  document.getElementById("btnResetMatch").addEventListener("click", () => {
+    tow.pos = 0; tow.vel = 0; tow.scoreP1 = 0; tow.scoreP2 = 0; tow.round = 1;
+    sim.p1Flushes = 0; sim.p2Flushes = 0;
+  });
+  document.getElementById("btnAutoSync").addEventListener("click", () => {
+    // Align all phases toward lockstep and fire a shared burst
+    const anchor = sim.male[0].phase;
+    for (let i = 0; i < N; i++) {
+      sim.male[i].phase = anchor;
+      sim.female[i].phase = anchor;
+    }
+    triggerBurst("both", N, 1.35);
+    playChime(880, 0.14, 0.04);
+  });
+  document.getElementById("btnScatter").addEventListener("click", scatterPhases);
+  document.getElementById("btnChimeTest").addEventListener("click", () => {
+    if (!audioOn) toggleAudio();
+    playChime(740, 0.16, 0.05);
+  });
+
+  document.getElementById("mateSlider").addEventListener("input", (e) => {
+    sim.mateGain = Number(e.target.value);
+    document.getElementById("mateVal").textContent = sim.mateGain.toFixed(2);
+  });
+  document.getElementById("spreadSlider").addEventListener("input", (e) => {
+    sim.lfoSpread = Number(e.target.value);
+    document.getElementById("spreadVal").textContent = sim.lfoSpread.toFixed(2);
+  });
+  document.getElementById("droopSlider").addEventListener("input", (e) => {
+    sim.droopGain = Number(e.target.value);
+    document.getElementById("droopVal").textContent = sim.droopGain.toFixed(2);
+  });
+
+  document.getElementById("p1Auto").addEventListener("change", (e) => { tow.p1Auto = e.target.checked; });
+  document.getElementById("p2Auto").addEventListener("change", (e) => { tow.p2Auto = e.target.checked; });
+  document.getElementById("btnP1Burst").addEventListener("click", () => triggerBurst("male", 22, 1.65));
+  document.getElementById("btnP2Burst").addEventListener("click", () => triggerBurst("female", 22, 1.65));
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "Enter") e.preventDefault();
+    if (e.code === "KeyA" || e.code === "Space") triggerBurst("male", 20, 1.6);
+    if (e.code === "KeyL" || e.code === "Enter") triggerBurst("female", 20, 1.6);
+  });
+
+  // =========================================================================
+  // 6. MAIN LOOP
+  // =========================================================================
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    if (sim.running) stepODE(dt);
+
+    if (sim.mode === "firefly") {
+      drawFirefly();
+    } else {
+      drawTow();
+      drawBankMini(p1BankCtx, sim.male, "#f59e0b", "TM-72 MALE BUCKETS");
+      drawBankMini(p2BankCtx, sim.female, "#a78bfa", "ND-72 FEMALE BUCKETS");
+    }
+    drawScope();
+
+    document.getElementById("kVdd").textContent = `${sim.vddRail.toFixed(2)} V`;
+    document.getElementById("kCoh").textContent = `${sim.coherencePct}%`;
+    document.getElementById("kBridge").textContent = `${sim.lastBridgeMa.toFixed(2)} mA`;
+    document.getElementById("kFlush").textContent = String(sim.totalFlushes);
+    document.getElementById("kMaleV").textContent = `${sim.male[0].vCache.toFixed(2)} V`;
+    document.getElementById("kFemV").textContent = `${sim.female[0].vCache.toFixed(2)} V`;
+    document.getElementById("syncBadge").textContent = `PHASE LOCK: ${sim.coherencePct}%`;
+
+    document.getElementById("towScore").textContent = `${tow.scoreP1} — ${tow.scoreP2}`;
+    document.getElementById("towRound").textContent = `ROUND ${tow.round} • ROPE ${tow.pos >= 0 ? "+" : ""}${tow.pos.toFixed(0)}`;
+    document.getElementById("p1Stat").textContent = `Flushes: ${sim.p1Flushes} • Pull: ${Math.min(0, tow.pos).toFixed(0)}`;
+    document.getElementById("p2Stat").textContent = `Flushes: ${sim.p2Flushes} • Pull: +${Math.max(0, tow.pos).toFixed(0)}`;
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
