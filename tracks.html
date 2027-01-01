@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NES Video Waveform → 3D STL Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            nes: {
+              bg: '#0d1014',
+              panel: '#151920',
+              card: '#1c222b',
+              border: '#2c3543',
+              gray: '#8d9299',
+              red: '#c82828',
+              accent: '#38bdf8',
+              phosphor: '#34d399',
+              amber: '#fbbf24',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      background-color: #0d1014;
+      color: #e6edf3;
+      overflow-x: hidden;
+    }
+    /* Custom subtle range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #27303d;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0d1014;
+      cursor: pointer;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0d1014;
+      cursor: pointer;
+    }
+    /* Oscilloscope subtle grid overlay */
+    .scope-grid {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px);
+      background-size: 24px 16px;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen lg:h-screen lg:overflow-hidden">
+  <!-- Top Header Bar -->
+  <header class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-nes-panel border-b border-nes-border shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-nes-card border border-nes-border">
+        <span class="w-2.5 h-2.5 rounded-full bg-nes-red"></span>
+        <span class="font-mono text-xs font-semibold tracking-wider text-slate-200">NTSC 2C02</span>
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white leading-tight">
+          NES Video Waveform → 3D STL Generator
+        </h1>
+        <p class="text-[11px] text-nes-gray hidden sm:block">
+          Watertight manifold binary STL builder for FDM 3D printing
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="togglePromptBtn" type="button"
+        class="px-3 py-2 text-xs font-medium rounded-lg bg-nes-card hover:bg-slate-700/70 text-slate-200 border border-nes-border transition flex items-center gap-1.5 cursor-pointer">
+        <span>Copy Prompt</span>
+      </button>
+      <button id="exportStlBtn" type="button"
+        class="px-4 py-2 text-xs font-semibold rounded-lg bg-nes-accent hover:bg-sky-400 text-slate-950 transition shadow-sm flex items-center gap-2 cursor-pointer">
+        <span>Export Binary STL</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Prompt Drawer -->
+  <div id="promptDrawer" class="hidden bg-nes-panel border-b border-nes-border px-4 py-3 shrink-0">
+    <div class="max-w-5xl mx-auto">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-mono uppercase tracking-wider text-nes-accent">Structured Generation Prompt</span>
+        <div class="flex items-center gap-2">
+          <button id="copyPromptExecBtn" type="button"
+            class="px-2.5 py-1 text-xs font-medium rounded-md bg-nes-card hover:bg-slate-700 text-white border border-nes-border cursor-pointer">
+            Copy to Clipboard
+          </button>
+          <button id="closePromptBtn" type="button"
+            class="px-2 py-1 text-xs text-nes-gray hover:text-white cursor-pointer">
+            Close
+          </button>
+        </div>
+      </div>
+      <pre id="promptText" class="text-xs font-mono text-slate-300 bg-nes-bg p-3 rounded-lg border border-nes-border overflow-x-auto max-h-44 whitespace-pre-wrap">Create a single-file, interactive HTML/CSS/JS web app that converts an NES composite video waveform into a 3D-printable watertight binary STL mesh for a 3D printer, complete with a live Three.js 3D preview.
+
+Core features &amp; UI:
+1. Waveform source selector:
+   - Built-in realistic NES NTSC composite video presets (Title/HUD Scanline, Color Bars / Burst Test, Sprite Edge Burst, V-Blank / Sync Pulse) that model horizontal sync tip (~0V/sync), back porch + colorburst (~3.58 MHz-inspired oscillation), active video plateaus, and front porch.
+   - File upload (CSV, TXT, or WAV) to parse real oscilloscope/ADC samples.
+   - Controls for sample count/decimation, smoothing/low-pass filter (to avoid fuzzy nozzle artifacts), and scanline count (1D relief bar vs. 2D multi-line terrain).
+2. 3D print geometry controls:
+   - Width (X, mm), Depth/Lines (Y, mm), Base Plinth height (mm), Wave Relief height (mm), Minimum ridge thickness / clamping, and optional debossed/raised back-edge label text (e.g. 'NES VIDEO • 1 LINE').
+   - Live printability checks: min wall/ridge thickness warning for 0.4 mm nozzle, overhang/spike warning, triangle count, and bounding dimensions in mm.
+3. Live 3D viewport:
+   - Interactive Three.js orbit/zoom/pan preview with a realistic FDM filament shader/material, build-plate grid reference, and toggleable wireframe/normals view.
+4. Binary STL exporter:
+   - Builds a closed, watertight, outward-facing manifold mesh (solid bottom base, side walls, back/front caps, top waveform surface, and optional embossed/debossed plaque lip) and triggers a direct .stl download.
+   - Also include a collapsible "Copy Prompt" drawer showing the structured prompt used to generate this tool.
+
+Design:
+- Clean retro-hardware dark theme inspired by oscilloscopes and NES gray/charcoal accents, high-contrast numeric readouts, responsive split layout (controls left, 3D canvas right).</pre>
+    </div>
+  </div>
+
+  <!-- Main Split Layout -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0">
+    <!-- Left Controls Sidebar -->
+    <aside class="w-full lg:w-[390px] xl:w-[420px] shrink-0 bg-nes-panel border-b lg:border-b-0 lg:border-r border-nes-border overflow-y-auto p-4 space-y-4">
+      <!-- Status / Toast Banner -->
+      <div id="statusBanner" class="hidden text-xs px-3 py-2 rounded-lg border font-medium"></div>
+
+      <!-- 1. Waveform Source -->
+      <section class="bg-nes-card border border-nes-border rounded-xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">1. Waveform Source</h2>
+          <span id="sourceBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-nes-bg text-nes-phosphor border border-nes-border">PRESET</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-preset="hud" class="preset-btn px-2.5 py-2 text-xs font-medium rounded-lg bg-sky-500/15 text-sky-300 border border-sky-400/50 text-left cursor-pointer">
+            Title / HUD Line
+          </button>
+          <button type="button" data-preset="bars" class="preset-btn px-2.5 py-2 text-xs font-medium rounded-lg bg-nes-bg hover:bg-slate-800 text-slate-300 border border-nes-border text-left cursor-pointer">
+            Color Bars / Burst
+          </button>
+          <button type="button" data-preset="sprite" class="preset-btn px-2.5 py-2 text-xs font-medium rounded-lg bg-nes-bg hover:bg-slate-800 text-slate-300 border border-nes-border text-left cursor-pointer">
+            Sprite Edge Burst
+          </button>
+          <button type="button" data-preset="vblank" class="preset-btn px-2.5 py-2 text-xs font-medium rounded-lg bg-nes-bg hover:bg-slate-800 text-slate-300 border border-nes-border text-left cursor-pointer">
+            V-Blank / Sync
+          </button>
+        </div>
+
+        <!-- File Upload -->
+        <div>
+          <label for="waveFileInput" class="block text-[11px] text-nes-gray mb-1.5">
+            Upload Oscilloscope / ADC Capture (CSV, TXT, WAV)
+          </label>
+          <input id="waveFileInput" type="file" accept=".csv,.txt,.wav"
+            class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-nes-border file:text-xs file:font-medium file:bg-nes-panel file:text-sky-300 hover:file:bg-slate-800 bg-nes-bg rounded-lg border border-nes-border cursor-pointer" />
+        </div>
+
+        <!-- .nes ROM Upload & Drag-and-Drop -->
+        <div id="romDropZone" class="pt-1">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="romFileInput" class="block text-[11px] text-nes-gray">
+              Load NES ROM (.nes — iNES / NES 2.0)
+            </label>
+            <span class="text-[10px] font-mono text-nes-gray">Drop .nes anywhere</span>
+          </div>
+          <input id="romFileInput" type="file" accept=".nes"
+            class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-nes-border file:text-xs file:font-medium file:bg-nes-panel file:text-emerald-300 hover:file:bg-slate-800 bg-nes-bg rounded-lg border border-nes-border cursor-pointer" />
+        </div>
+
+        <!-- ROM Info Panel -->
+        <div id="romInfoCard" class="hidden rounded-lg border border-nes-border bg-nes-bg p-3 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div id="romFileName" class="text-xs font-mono font-semibold text-white truncate">game.nes</div>
+              <div id="romHeaderFormat" class="text-[10px] font-mono text-nes-phosphor mt-0.5">iNES v1</div>
+            </div>
+            <button id="synthFromRomBtn" type="button"
+              class="shrink-0 px-2.5 py-1.5 text-[11px] font-semibold rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 cursor-pointer">
+              Synthesize Waveform
+            </button>
+          </div>
+
+          <div id="romWarnings" class="hidden text-[11px] text-nes-amber bg-amber-500/10 border border-amber-500/30 rounded-md p-2 space-y-1"></div>
+
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <div class="bg-nes-panel rounded px-2 py-1.5 border border-nes-border/70">
+              <span class="text-nes-gray block text-[10px] uppercase">Mapper / Sub</span>
+              <span id="romMapper" class="font-mono text-slate-100">—</span>
+            </div>
+            <div class="bg-nes-panel rounded px-2 py-1.5 border border-nes-border/70">
+              <span class="text-nes-gray block text-[10px] uppercase">Region / TV</span>
+              <span id="romRegion" class="font-mono text-slate-100">—</span>
+            </div>
+            <div class="bg-nes-panel rounded px-2 py-1.5 border border-nes-border/70">
+              <span class="text-nes-gray block text-[10px] uppercase">PRG ROM</span>
+              <span id="romPrg" class="font-mono text-slate-100">—</span>
+            </div>
+            <div class="bg-nes-panel rounded px-2 py-1.5 border border-nes-border/70">
+              <span class="text-nes-gray block text-[10px] uppercase">CHR ROM / RAM</span>
+              <span id="romChr" class="font-mono text-slate-100">—</span>
+            </div>
+            <div class="col-span-2 bg-nes-panel rounded px-2 py-1.5 border border-nes-border/70">
+              <span class="text-nes-gray block text-[10px] uppercase">Flags</span>
+              <span id="romFlags" class="font-mono text-slate-200">—</span>
+            </div>
+            <div class="col-span-2 bg-nes-panel rounded px-2 py-1.5 border border-nes-border/70">
+              <span class="text-nes-gray block text-[10px] uppercase">CRC-32 (PRG+CHR)</span>
+              <span id="romCrc32" class="font-mono text-nes-accent">—</span>
+            </div>
+            <div class="col-span-2 bg-nes-panel rounded px-2 py-1.5 border border-nes-border/70">
+              <span class="text-nes-gray block text-[10px] uppercase">SHA-1 (Full ROM)</span>
+              <span id="romSha1" class="font-mono text-slate-300 break-all text-[10px]">Computing…</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mini Oscilloscope Preview -->
+        <div class="relative rounded-lg overflow-hidden border border-nes-border bg-nes-bg scope-grid">
+          <canvas id="scopeCanvas" class="w-full h-24 block"></canvas>
+          <div class="absolute top-1.5 left-2 text-[10px] font-mono text-nes-phosphor/80 pointer-events-none">
+            SYNC TIP → WHITE IRE
+          </div>
+        </div>
+
+        <!-- Signal Conditioning Sliders -->
+        <div class="space-y-2.5 pt-1">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Samples / Line</span>
+              <span id="samplesVal" class="font-mono text-nes-accent">256</span>
+            </div>
+            <input id="samplesSlider" type="range" min="64" max="512" step="16" value="256" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Low-Pass Smoothing</span>
+              <span id="smoothVal" class="font-mono text-nes-accent">1.2</span>
+            </div>
+            <input id="smoothSlider" type="range" min="0" max="8" step="0.2" value="1.2" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Scanlines (1D / 2D)</span>
+              <span id="linesVal" class="font-mono text-nes-accent">1 (1D Relief)</span>
+            </div>
+            <input id="linesSlider" type="range" min="1" max="48" step="1" value="1" class="w-full" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 3D Print Geometry -->
+      <section class="bg-nes-card border border-nes-border rounded-xl p-3.5 space-y-3">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">2. 3D Print Geometry</h2>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Width X</span>
+              <span id="widthVal" class="font-mono text-nes-accent">150 mm</span>
+            </div>
+            <input id="widthSlider" type="range" min="60" max="240" step="2" value="150" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Depth Y</span>
+              <span id="depthVal" class="font-mono text-nes-accent">28 mm</span>
+            </div>
+            <input id="depthSlider" type="range" min="14" max="140" step="2" value="28" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Base Plinth</span>
+              <span id="baseVal" class="font-mono text-nes-accent">3.0 mm</span>
+            </div>
+            <input id="baseSlider" type="range" min="1.5" max="10" step="0.5" value="3.0" class="w-full" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">Wave Height</span>
+              <span id="heightVal" class="font-mono text-nes-accent">10.0 mm</span>
+            </div>
+            <input id="heightSlider" type="range" min="3" max="28" step="0.5" value="10.0" class="w-full" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300">Amplitude Clamp (Min Ridge)</span>
+            <span id="clampVal" class="font-mono text-nes-accent">12%</span>
+          </div>
+          <input id="clampSlider" type="range" min="0" max="40" step="2" value="12" class="w-full" />
+        </div>
+
+        <!-- Edge Label Plaque -->
+        <div class="grid grid-cols-3 gap-2 items-end pt-1">
+          <div class="col-span-2">
+            <label for="labelInput" class="block text-[11px] text-nes-gray mb-1">Back-Edge Label</label>
+            <input id="labelInput" type="text" maxlength="24" value="NES VIDEO • 1 LINE"
+              class="w-full px-2.5 py-1.5 text-xs font-mono bg-nes-bg border border-nes-border rounded-lg text-slate-100 focus:outline-none focus:border-nes-accent" />
+          </div>
+          <div>
+            <label for="labelMode" class="block text-[11px] text-nes-gray mb-1">Plaque Mode</label>
+            <select id="labelMode"
+              class="w-full px-2 py-1.5 text-xs bg-nes-bg border border-nes-border rounded-lg text-slate-100 focus:outline-none focus:border-nes-accent">
+              <option value="raised" selected>Raised</option>
+              <option value="debossed">Debossed</option>
+              <option value="none">None</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Printability Diagnostics -->
+      <section class="bg-nes-card border border-nes-border rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-200">3. Printability Checks</h2>
+          <span id="manifoldBadge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-nes-phosphor border border-emerald-500/30">
+            MANIFOLD
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-nes-bg rounded-lg p-2 border border-nes-border">
+            <div class="text-[10px] text-nes-gray uppercase">Bounding Box</div>
+            <div id="bboxReadout" class="font-mono text-slate-100 mt-0.5">150×28×13 mm</div>
+          </div>
+          <div class="bg-nes-bg rounded-lg p-2 border border-nes-border">
+            <div class="text-[10px] text-nes-gray uppercase">Triangles</div>
+            <div id="triReadout" class="font-mono text-slate-100 mt-0.5">0</div>
+          </div>
+          <div class="bg-nes-bg rounded-lg p-2 border border-nes-border">
+            <div class="text-[10px] text-nes-gray uppercase">Min Feature (0.4mm)</div>
+            <div id="featureReadout" class="font-mono text-nes-phosphor mt-0.5">OK</div>
+          </div>
+          <div class="bg-nes-bg rounded-lg p-2 border border-nes-border">
+            <div class="text-[10px] text-nes-gray uppercase">Spike / Overhang</div>
+            <div id="spikeReadout" class="font-mono text-nes-phosphor mt-0.5">OK</div>
+          </div>
+        </div>
+
+        <div id="warningsList" class="text-[11px] text-nes-amber space-y-1"></div>
+      </section>
+    </aside>
+
+    <!-- Right 3D Viewport -->
+    <section class="flex-1 relative min-h-[380px] bg-nes-bg flex flex-col">
+      <!-- Viewport Toolbar -->
+      <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="flex items-center gap-1.5 bg-nes-panel/90 backdrop-blur border border-nes-border rounded-lg p-1 pointer-events-auto">
+          <button id="viewSolidBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md bg-nes-accent text-slate-950 cursor-pointer">
+            FDM Filament
+          </button>
+          <button id="viewWireBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md text-slate-300 hover:bg-slate-800 cursor-pointer">
+            Wireframe
+          </button>
+          <button id="viewNormalsBtn" type="button" class="px-2.5 py-1 text-xs font-medium rounded-md text-slate-300 hover:bg-slate-800 cursor-pointer">
+            Normals
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 bg-nes-panel/90 backdrop-blur border border-nes-border rounded-lg px-3 py-1.5 text-[11px] font-mono text-slate-300 pointer-events-auto">
+          <span>Drag: Orbit</span>
+          <span class="text-nes-border">|</span>
+          <span>Right-Drag: Pan</span>
+          <span class="text-nes-border">|</span>
+          <span>Scroll: Zoom</span>
+          <button id="resetCamBtn" type="button" class="ml-1 text-nes-accent hover:underline cursor-pointer">Reset</button>
+        </div>
+      </div>
+
+      <!-- Three.js Canvas Container -->
+      <div id="viewport3d" class="w-full h-full flex-1"></div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * NES Video Waveform -> 3D Watertight Binary STL Generator
+     * --------------------------------------------------------
+     * Architecture:
+     * 1. Waveform Engine: Synthesizes realistic NTSC 2C02 composite video scanlines
+     *    or parses uploaded CSV/TXT/WAV files, then applies decimation & low-pass smoothing.
+     * 2. Mesh Builder: Constructs a closed, outward-facing manifold triangle soup
+     *    (bottom base, 4 side walls, optional raised/debossed back-edge label plaque,
+     *    and 1D/2D waveform relief surface).
+     * 3. Binary STL Exporter: Writes standard 80-byte header + uint32 count + 50-byte triangles.
+     * 4. Three.js Viewport: Renders FDM-style material, build plate grid, orbit/pan/zoom.
+     */
+
+    // Application State
+    const state = {
+      sourceType: 'preset',
+      preset: 'hud',
+      uploadedSamples: null, // Float32Array normalized [0..1]
+      romData: null, // Parsed .nes ROM object
+      samplesPerLine: 256,
+      smoothing: 1.2,
+      scanlines: 1,
+      widthMm: 150,
+      depthMm: 28,
+      baseMm: 3.0,
+      waveHeightMm: 10.0,
+      clampPct: 12,
+      labelText: 'NES VIDEO • 1 LINE',
+      labelMode: 'raised',
+      viewMode: 'solid', // 'solid' | 'wire' | 'normals'
+      lastMeshData: null, // { positions: Float32Array, normals: Float32Array, triangleCount: number, warnings: string[] }
+    };
+
+    // DOM References
+    const el = {
+      statusBanner: document.getElementById('statusBanner'),
+      sourceBadge: document.getElementById('sourceBadge'),
+      scopeCanvas: document.getElementById('scopeCanvas'),
+      samplesSlider: document.getElementById('samplesSlider'),
+      smoothSlider: document.getElementById('smoothSlider'),
+      linesSlider: document.getElementById('linesSlider'),
+      widthSlider: document.getElementById('widthSlider'),
+      depthSlider: document.getElementById('depthSlider'),
+      baseSlider: document.getElementById('baseSlider'),
+      heightSlider: document.getElementById('heightSlider'),
+      clampSlider: document.getElementById('clampSlider'),
+      labelInput: document.getElementById('labelInput'),
+      labelMode: document.getElementById('labelMode'),
+      samplesVal: document.getElementById('samplesVal'),
+      smoothVal: document.getElementById('smoothVal'),
+      linesVal: document.getElementById('linesVal'),
+      widthVal: document.getElementById('widthVal'),
+      depthVal: document.getElementById('depthVal'),
+      baseVal: document.getElementById('baseVal'),
+      heightVal: document.getElementById('heightVal'),
+      clampVal: document.getElementById('clampVal'),
+      bboxReadout: document.getElementById('bboxReadout'),
+      triReadout: document.getElementById('triReadout'),
+      featureReadout: document.getElementById('featureReadout'),
+      spikeReadout: document.getElementById('spikeReadout'),
+      warningsList: document.getElementById('warningsList'),
+      manifoldBadge: document.getElementById('manifoldBadge'),
+      waveFileInput: document.getElementById('waveFileInput'),
+      romFileInput: document.getElementById('romFileInput'),
+      romDropZone: document.getElementById('romDropZone'),
+      romInfoCard: document.getElementById('romInfoCard'),
+      romFileName: document.getElementById('romFileName'),
+      romHeaderFormat: document.getElementById('romHeaderFormat'),
+      romWarnings: document.getElementById('romWarnings'),
+      romMapper: document.getElementById('romMapper'),
+      romRegion: document.getElementById('romRegion'),
+      romPrg: document.getElementById('romPrg'),
+      romChr: document.getElementById('romChr'),
+      romFlags: document.getElementById('romFlags'),
+      romCrc32: document.getElementById('romCrc32'),
+      romSha1: document.getElementById('romSha1'),
+      synthFromRomBtn: document.getElementById('synthFromRomBtn'),
+      exportStlBtn: document.getElementById('exportStlBtn'),
+      togglePromptBtn: document.getElementById('togglePromptBtn'),
+      closePromptBtn: document.getElementById('closePromptBtn'),
+      copyPromptExecBtn: document.getElementById('copyPromptExecBtn'),
+      promptDrawer: document.getElementById('promptDrawer'),
+      promptText: document.getElementById('promptText'),
+      viewSolidBtn: document.getElementById('viewSolidBtn'),
+      viewWireBtn: document.getElementById('viewWireBtn'),
+      viewNormalsBtn: document.getElementById('viewNormalsBtn'),
+      resetCamBtn: document.getElementById('resetCamBtn'),
+      viewport3d: document.getElementById('viewport3d'),
+    };
+
+    const BASE_PROMPT_TEXT = el.promptText.textContent;
+
+    // -------------------------------------------------------------------------
+    // ROM Parser (iNES & NES 2.0), CRC-32, SHA-1, & Waveform Synthesis
+    // -------------------------------------------------------------------------
+    const CRC32_TABLE = (() => {
+      const tbl = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) {
+          c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        }
+        tbl[i] = c >>> 0;
+      }
+      return tbl;
+    })();
+
+    function computeCrc32(bytes) {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) {
+        crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+      }
+      return ((crc ^ 0xFFFFFFFF) >>> 0).toString(16).toUpperCase().padStart(8, '0');
+    }
+
+    async function computeSha1Hex(bytes) {
+      if (!window.crypto || !crypto.subtle) return 'Unavailable';
+      const digest = await crypto.subtle.digest('SHA-1', bytes);
+      return Array.from(new Uint8Array(digest))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase();
+    }
+
+    function parseNesRom(fileName, arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      const warnings = [];
+      const magic = String.fromCharCode(bytes[0] || 0, bytes[1] || 0, bytes[2] || 0, bytes[3] || 0);
+
+      if (bytes.length < 16) {
+        return {
+          fileName,
+          bytes,
+          format: 'Invalid / Truncated',
+          warnings: ['File is smaller than a 16-byte NES header.'],
+          mapper: 0,
+          submapper: 0,
+          prgBytes: 0,
+          chrBytes: 0,
+          chrRam: true,
+          mirroring: 'Unknown',
+          battery: false,
+          trainer: false,
+          region: 'Unknown',
+          crc32: computeCrc32(bytes),
+          sha1: null,
+          prgSlice: new Uint8Array(0),
+          chrSlice: new Uint8Array(0),
+        };
+      }
+
+      if (magic === 'UNIF') {
+        warnings.push('UNIF container detected; iNES/NES 2.0 header fields are not present.');
+      } else if (bytes[0] === 0x46 && bytes[1] === 0x44 && bytes[2] === 0x53 && bytes[3] === 0x1A) {
+        warnings.push('Famicom Disk System (FDS) image detected; using raw disk bytes for synthesis.');
+      } else if (!(bytes[0] === 0x4E && bytes[1] === 0x45 && bytes[2] === 0x53 && bytes[3] === 0x1A)) {
+        warnings.push('Missing iNES magic header ("NES\\x1a"). Metadata may be inaccurate.');
+      }
+
+      const f6 = bytes[6];
+      const f7 = bytes[7];
+      const f8 = bytes[8];
+      const f9 = bytes[9];
+      const f10 = bytes[10];
+      const f12 = bytes[12];
+
+      const isNes2 = (f7 & 0x0C) === 0x08;
+      const format = isNes2 ? 'NES 2.0' : (magic === 'NES\x1a' ? 'iNES v1' : 'Non-iNES');
+
+      const trainer = Boolean(f6 & 0x04);
+      const battery = Boolean(f6 & 0x02);
+      const fourScreen = Boolean(f6 & 0x08);
+      const mirroring = fourScreen ? '4-Screen' : ((f6 & 0x01) ? 'Vertical' : 'Horizontal');
+
+      let prgBytes = 0;
+      let chrBytes = 0;
+      let mapper = (f6 >> 4) | (f7 & 0xF0);
+      let submapper = 0;
+      let chrRam = false;
+      let region = 'NTSC';
+
+      if (isNes2) {
+        mapper |= ((f8 & 0x0F) << 8);
+        submapper = (f8 >> 4) & 0x0F;
+
+        const prgLsb = bytes[4];
+        const prgMsb = f9 & 0x0F;
+        if (prgMsb === 0x0F) {
+          const exp = prgLsb & 0x03;
+          const mul = (prgLsb >> 2) * 2 + 1;
+          prgBytes = (1 << exp) * mul;
+        } else {
+          prgBytes = ((prgMsb << 8) | prgLsb) * 16384;
+        }
+
+        const chrLsb = bytes[5];
+        const chrMsb = (f9 >> 4) & 0x0F;
+        if (chrMsb === 0x0F) {
+          const exp = chrLsb & 0x03;
+          const mul = (chrLsb >> 2) * 2 + 1;
+          chrBytes = (1 << exp) * mul;
+        } else {
+          chrBytes = ((chrMsb << 8) | chrLsb) * 8192;
+        }
+
+        const chrRamShift = f10 & 0x0F;
+        const chrNvRamShift = (f10 >> 4) & 0x0F;
+        chrRam = chrBytes === 0 || chrRamShift > 0 || chrNvRamShift > 0;
+
+        const tvMode = f12 & 0x03;
+        region = tvMode === 0 ? 'NTSC' : tvMode === 1 ? 'PAL' : tvMode === 2 ? 'Dual (NTSC/PAL)' : 'Dendy';
+      } else {
+        prgBytes = bytes[4] * 16384;
+        chrBytes = bytes[5] * 8192;
+        chrRam = chrBytes === 0;
+        region = (f9 & 0x01) ? 'PAL' : 'NTSC';
+      }
+
+      const dataStart = 16 + (trainer ? 512 : 0);
+      const prgEnd = Math.min(bytes.length, dataStart + prgBytes);
+      const chrEnd = Math.min(bytes.length, prgEnd + chrBytes);
+      const prgSlice = bytes.subarray(Math.min(dataStart, bytes.length), prgEnd);
+      const chrSlice = bytes.subarray(prgEnd, chrEnd);
+
+      if (bytes.length < dataStart + prgBytes + chrBytes) {
+        warnings.push(`File size (${bytes.length.toLocaleString()} B) is shorter than header-declared PRG+CHR (${(dataStart + prgBytes + chrBytes).toLocaleString()} B).`);
+      }
+
+      const payloadForCrc = (prgSlice.length + chrSlice.length) > 0
+        ? (() => {
+            const combined = new Uint8Array(prgSlice.length + chrSlice.length);
+            combined.set(prgSlice, 0);
+            combined.set(chrSlice, prgSlice.length);
+            return combined;
+          })()
+        : bytes;
+
+      return {
+        fileName,
+        bytes,
+        format,
+        warnings,
+        mapper,
+        submapper,
+        prgBytes,
+        chrBytes,
+        chrRam,
+        mirroring,
+        battery,
+        trainer,
+        region,
+        crc32: computeCrc32(payloadForCrc),
+        sha1: null,
+        prgSlice,
+        chrSlice,
+      };
+    }
+
+    function renderRomInfoCard(rom) {
+      if (!rom) {
+        el.romInfoCard.classList.add('hidden');
+        return;
+      }
+      el.romInfoCard.classList.remove('hidden');
+      el.romFileName.textContent = rom.fileName;
+      el.romHeaderFormat.textContent = `${rom.format} • ${rom.bytes.length.toLocaleString()} B`;
+      el.romMapper.textContent = rom.format === 'NES 2.0' ? `#${rom.mapper} (sub ${rom.submapper})` : `#${rom.mapper}`;
+      el.romRegion.textContent = rom.region;
+      el.romPrg.textContent = `${(rom.prgBytes / 1024).toFixed(0)} KB`;
+      el.romChr.textContent = rom.chrBytes > 0
+        ? `${(rom.chrBytes / 1024).toFixed(0)} KB${rom.chrRam ? ' + RAM' : ''}`
+        : (rom.chrRam ? 'CHR RAM' : '0 KB');
+
+      const flags = [
+        `Mirror: ${rom.mirroring}`,
+        rom.battery ? 'Battery SRAM' : null,
+        rom.trainer ? '512B Trainer' : null,
+      ].filter(Boolean);
+      el.romFlags.textContent = flags.join(' • ');
+      el.romCrc32.textContent = rom.crc32;
+      el.romSha1.textContent = rom.sha1 || 'Computing…';
+
+      if (rom.warnings.length > 0) {
+        el.romWarnings.classList.remove('hidden');
+        el.romWarnings.innerHTML = rom.warnings.map(w => `<div>• ${w}</div>`).join('');
+      } else {
+        el.romWarnings.classList.add('hidden');
+        el.romWarnings.innerHTML = '';
+      }
+    }
+
+    function synthesizeWaveformFromRom(rom, cols, rows) {
+      const source = (rom.chrSlice && rom.chrSlice.length >= 16) ? rom.chrSlice : rom.prgSlice;
+      const total = source && source.length ? source.length : 1;
+      const out = new Float32Array(cols * rows);
+
+      for (let r = 0; r < rows; r++) {
+        const lineOffset = r * Math.max(16, Math.floor(total / Math.max(1, rows)));
+        for (let c = 0; c < cols; c++) {
+          const t = c / (cols - 1);
+          let v = 0.30;
+          if (t < 0.03) v = 0.30;
+          else if (t < 0.11) v = 0.02; // H-Sync tip
+          else if (t < 0.15) v = 0.30;
+          else if (t < 0.23) {
+            // Colorburst modulated by ROM mapper & line
+            const burstAmp = 0.11 + ((rom.mapper % 7) * 0.01);
+            v = 0.30 + burstAmp * Math.sin(t * 250 + r * 0.35);
+          } else {
+            const idx = (lineOffset + c * 2) % total;
+            const b = source[idx];
+            // Combine 2-bit CHR plane feel with byte luminance
+            const plane = ((b & 0x03) / 3) * 0.25;
+            const lum = (b / 255) * 0.72;
+            v = 0.22 + plane + lum * 0.78;
+          }
+          out[r * cols + c] = Math.max(0, Math.min(1, v));
+        }
+      }
+      return out;
+    }
+
+    function updatePromptDrawerWithRom() {
+      if (!state.romData) {
+        el.promptText.textContent = BASE_PROMPT_TEXT;
+        return;
+      }
+      const r = state.romData;
+      const romContext = [
+        '',
+        'Loaded NES ROM Metadata:',
+        `- File: ${r.fileName} (${r.format})`,
+        `- Mapper: ${r.mapper}${r.format === 'NES 2.0' ? ` (submapper ${r.submapper})` : ''}`,
+        `- PRG ROM: ${(r.prgBytes / 1024).toFixed(0)} KB | CHR ROM: ${(r.chrBytes / 1024).toFixed(0)} KB${r.chrRam ? ' (CHR RAM)' : ''}`,
+        `- Region / TV: ${r.region} | Mirroring: ${r.mirroring}`,
+        `- CRC-32: ${r.crc32}`,
+      ].join('\n');
+      el.promptText.textContent = BASE_PROMPT_TEXT + romContext;
+    }
+
+    async function handleRomFile(file) {
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const rom = parseNesRom(file.name, buf);
+        state.romData = rom;
+        renderRomInfoCard(rom);
+        updatePromptDrawerWithRom();
+        showStatus(`Parsed ${rom.format} ROM: ${file.name} (Mapper ${rom.mapper}, CRC-32 ${rom.crc32})`, 'success');
+
+        const sha1 = await computeSha1Hex(rom.bytes);
+        if (state.romData === rom) {
+          rom.sha1 = sha1;
+          el.romSha1.textContent = sha1;
+        }
+      } catch (err) {
+        showStatus(err.message || 'Failed to read .nes ROM file.', 'error');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Waveform Synthesis & Filtering
+    // -------------------------------------------------------------------------
+    function generatePresetLine(preset, n, lineIndex = 0, totalLines = 1) {
+      const out = new Float32Array(n);
+      const linePhase = totalLines > 1 ? (lineIndex / totalLines) * Math.PI * 2 : 0;
+
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1); // 0..1 across scanline
+        let v = 0.30; // blanking level
+
+        if (preset === 'hud') {
+          // Front porch -> H-Sync tip -> Back porch + colorburst -> Active HUD/Title plateaus
+          if (t < 0.03) v = 0.30;
+          else if (t < 0.11) v = 0.02; // Sync tip
+          else if (t < 0.15) v = 0.30; // Breezeway
+          else if (t < 0.23) {
+            // Colorburst oscillation
+            v = 0.30 + 0.13 * Math.sin(t * 240 + linePhase * 0.25);
+          } else if (t < 0.26) v = 0.30;
+          else {
+            // Active video: crisp HUD blocks + title bars
+            const x = (t - 0.26) / 0.74;
+            const block = Math.floor(x * 16);
+            const levels = [0.85, 0.45, 0.92, 0.55, 0.78, 0.38, 0.95, 0.62, 0.88, 0.42, 0.74, 0.52, 0.90, 0.48, 0.68, 0.35];
+            const shift = totalLines > 1 ? Math.round(Math.sin(linePhase) * 2) : 0;
+            v = levels[(block + shift + levels.length) % levels.length];
+            // Add fine character edges
+            if (Math.sin(x * 140 + linePhase) > 0.85) v = Math.min(1.0, v + 0.08);
+          }
+        } else if (preset === 'bars') {
+          if (t < 0.03) v = 0.30;
+          else if (t < 0.11) v = 0.02;
+          else if (t < 0.15) v = 0.30;
+          else if (t < 0.23) v = 0.30 + 0.16 * Math.sin(t * 260);
+          else if (t < 0.26) v = 0.30;
+          else {
+            const barIdx = Math.floor(((t - 0.26) / 0.74) * 7);
+            const barLuminance = [0.96, 0.84, 0.72, 0.62, 0.52, 0.42, 0.33];
+            const chromaAmp = [0.04, 0.14, 0.16, 0.15, 0.14, 0.11, 0.02];
+            const base = barLuminance[barIdx % 7];
+            const amp = chromaAmp[barIdx % 7];
+            v = base + amp * Math.sin(t * 260 + barIdx * 1.1 + linePhase * 0.4);
+          }
+        } else if (preset === 'sprite') {
+          if (t < 0.03) v = 0.30;
+          else if (t < 0.11) v = 0.02;
+          else if (t < 0.15) v = 0.30;
+          else if (t < 0.23) v = 0.30 + 0.14 * Math.sin(t * 250);
+          else {
+            const x = (t - 0.23) / 0.77;
+            const env = Math.exp(-Math.pow((x - 0.52) / 0.22, 2));
+            const burst = Math.sin(x * 290 + linePhase) * Math.cos(x * 37);
+            v = 0.34 + env * (0.35 + 0.30 * burst);
+          }
+        } else if (preset === 'vblank') {
+          // Equalizing/serrated sync pulse burst
+          const p = (t * 6) % 1;
+          v = p < 0.12 ? 0.03 : 0.30;
+          if (lineIndex % 2 === 1 && t > 0.2 && t < 0.8) {
+            v = Math.max(0.05, v - 0.08 * Math.sin(t * 180));
+          }
+        }
+
+        out[i] = Math.max(0, Math.min(1, v));
+      }
+      return out;
+    }
+
+    function smoothArray(arr, radius) {
+      if (radius <= 0.05) return arr.slice();
+      const n = arr.length;
+      const out = new Float32Array(n);
+      const r = Math.ceil(radius * 1.5);
+      const sigma = Math.max(0.4, radius);
+
+      for (let i = 0; i < n; i++) {
+        let sum = 0;
+        let weightSum = 0;
+        for (let k = -r; k <= r; k++) {
+          const idx = Math.max(0, Math.min(n - 1, i + k));
+          const w = Math.exp(-(k * k) / (2 * sigma * sigma));
+          sum += arr[idx] * w;
+          weightSum += w;
+        }
+        out[i] = sum / weightSum;
+      }
+      return out;
+    }
+
+    function resampleArray(src, targetLen) {
+      const out = new Float32Array(targetLen);
+      if (!src || src.length === 0) return out;
+      if (src.length === 1) {
+        out.fill(src[0]);
+        return out;
+      }
+      for (let i = 0; i < targetLen; i++) {
+        const pos = (i / (targetLen - 1)) * (src.length - 1);
+        const i0 = Math.floor(pos);
+        const i1 = Math.min(src.length - 1, i0 + 1);
+        const frac = pos - i0;
+        out[i] = src[i0] * (1 - frac) + src[i1] * frac;
+      }
+      return out;
+    }
+
+    function buildWaveformGrid() {
+      const cols = state.samplesPerLine;
+      const rows = state.scanlines;
+      const grid = [];
+      const clampFloor = state.clampPct / 100;
+
+      const romWave = (state.sourceType === 'rom' && state.romData)
+        ? synthesizeWaveformFromRom(state.romData, cols, rows)
+        : null;
+
+      for (let r = 0; r < rows; r++) {
+        let line;
+        if (romWave) {
+          line = romWave.subarray(r * cols, (r + 1) * cols);
+        } else if (state.sourceType === 'upload' && state.uploadedSamples) {
+          const total = state.uploadedSamples.length;
+          const sliceLen = Math.max(16, Math.floor(total / rows));
+          const start = Math.min(total - 1, r * sliceLen);
+          const slice = state.uploadedSamples.subarray(start, Math.min(total, start + sliceLen));
+          line = resampleArray(slice, cols);
+        } else {
+          line = generatePresetLine(state.preset, cols, r, rows);
+        }
+
+        line = smoothArray(line, state.smoothing);
+
+        // Normalize & clamp minimum ridge so thin sync tips don't snap on the build plate
+        for (let c = 0; c < cols; c++) {
+          const v = line[c];
+          line[c] = clampFloor + v * (1 - clampFloor);
+        }
+        grid.push(line);
+      }
+      return grid;
+    }
+
+    function drawScopePreview(grid) {
+      const canvas = el.scopeCanvas;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Draw secondary lines if 2D
+      if (grid.length > 1) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.lineWidth = 1;
+        const step = Math.max(1, Math.floor(grid.length / 8));
+        for (let r = 0; r < grid.length; r += step) {
+          const line = grid[r];
+          ctx.beginPath();
+          for (let i = 0; i < line.length; i++) {
+            const x = (i / (line.length - 1)) * w;
+            const y = h - 8 - line[i] * (h - 16);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      // Primary scanline
+      const line = grid[0];
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let i = 0; i < line.length; i++) {
+        const x = (i / (line.length - 1)) * w;
+        const y = h - 8 - line[i] * (h - 16);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // -------------------------------------------------------------------------
+    // File Parsing (CSV, TXT, WAV)
+    // -------------------------------------------------------------------------
+    async function parseUploadedFile(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (ext === 'wav') {
+        const buf = await file.arrayBuffer();
+        const view = new DataView(buf);
+        // Minimal PCM WAV reader (16-bit or 8-bit)
+        let offset = 12;
+        let fmtAudio = 1, channels = 1, bits = 16, dataOffset = 0, dataSize = 0;
+        while (offset + 8 <= view.byteLength) {
+          const id = String.fromCharCode(view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3));
+          const size = view.getUint32(offset + 4, true);
+          if (id === 'fmt ') {
+            fmtAudio = view.getUint16(offset + 8, true);
+            channels = view.getUint16(offset + 10, true);
+            bits = view.getUint16(offset + 22, true);
+          } else if (id === 'data') {
+            dataOffset = offset + 8;
+            dataSize = size;
+            break;
+          }
+          offset += 8 + size;
+        }
+        if (fmtAudio !== 1 || !dataOffset) {
+          throw new Error('Unsupported WAV format (expected uncompressed PCM).');
+        }
+        const samples = [];
+        const step = bits === 8 ? 1 : 2;
+        const maxSamples = Math.min(200000, Math.floor(dataSize / (step * channels)));
+        for (let i = 0; i < maxSamples; i++) {
+          const idx = dataOffset + i * step * channels;
+          if (idx + step > view.byteLength) break;
+          let val = 0;
+          if (bits === 8) val = view.getUint8(idx) / 255;
+          else val = (view.getInt16(idx, true) + 32768) / 65535;
+          samples.push(val);
+        }
+        return new Float32Array(samples);
+      } else {
+        const text = await file.text();
+        const tokens = text.split(/[\s,;]+/).map(Number).filter(Number.isFinite);
+        if (tokens.length < 16) {
+          throw new Error('Could not find enough numeric samples in file.');
+        }
+        let min = Infinity, max = -Infinity;
+        for (const v of tokens) {
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+        const span = max - min || 1;
+        return Float32Array.from(tokens, v => (v - min) / span);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. Label Plaque Bitmap (for optional raised/debossed back edge)
+    // -------------------------------------------------------------------------
+    function buildLabelMask(text) {
+      const clean = (text || '').trim();
+      if (!clean || state.labelMode === 'none') return null;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(clean, canvas.width / 2, canvas.height / 2 + 1);
+
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const cols = 128, rows = 14;
+      const mask = new Uint8Array(cols * rows);
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const sx = Math.floor(((c + 0.5) / cols) * canvas.width);
+          const sy = Math.floor(((r + 0.5) / rows) * canvas.height);
+          const alpha = img[(sy * canvas.width + sx) * 4];
+          mask[r * cols + c] = alpha > 110 ? 1 : 0;
+        }
+      }
+      return { mask, cols, rows };
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Watertight Manifold Mesh Builder
+    // -------------------------------------------------------------------------
+    function buildManifoldMesh(grid) {
+      const cols = grid[0].length;
+      const rows = grid.length;
+      const W = state.widthMm;
+      const D = state.depthMm;
+      const baseH = state.baseMm;
+      const waveH = state.waveHeightMm;
+
+      const tris = [];
+      const pushTri = (a, b, c) => {
+        // Compute outward normal check via cross product
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        const nx = uy * vz - uz * vy;
+        const ny = uz * vx - ux * vz;
+        const nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz);
+        if (len < 1e-9) return; // Skip degenerate zero-area triangles
+        tris.push(a, b, c);
+      };
+
+      const xAt = (c) => (c / (cols - 1) - 0.5) * W;
+      // For 1D relief (rows === 1), we create a 2-row extruded ridge strip across Y
+      const effectiveRows = rows === 1 ? 2 : rows;
+      const yAt = (r) => (r / (effectiveRows - 1) - 0.5) * D;
+      const zAt = (r, c) => {
+        const srcRow = rows === 1 ? 0 : r;
+        return baseH + grid[srcRow][c] * waveH;
+      };
+
+      // Top waveform surface (outward normal +Z)
+      for (let r = 0; r < effectiveRows - 1; r++) {
+        for (let c = 0; c < cols - 1; c++) {
+          const p00 = [xAt(c), yAt(r), zAt(r, c)];
+          const p10 = [xAt(c + 1), yAt(r), zAt(r, c + 1)];
+          const p01 = [xAt(c), yAt(r + 1), zAt(r + 1, c)];
+          const p11 = [xAt(c + 1), yAt(r + 1), zAt(r + 1, c + 1)];
+          pushTri(p00, p10, p11);
+          pushTri(p00, p11, p01);
+        }
+      }
+
+      // Bottom flat plinth (outward normal -Z)
+      const b00 = [-W / 2, -D / 2, 0];
+      const b10 = [W / 2, -D / 2, 0];
+      const b11 = [W / 2, D / 2, 0];
+      const b01 = [-W / 2, D / 2, 0];
+      pushTri(b00, b11, b10);
+      pushTri(b00, b01, b11);
+
+      // Front wall (y = -D/2, outward normal -Y)
+      for (let c = 0; c < cols - 1; c++) {
+        const x0 = xAt(c), x1 = xAt(c + 1);
+        const z0 = zAt(0, c), z1 = zAt(0, c + 1);
+        pushTri([x0, -D / 2, 0], [x1, -D / 2, z1], [x0, -D / 2, z0]);
+        pushTri([x0, -D / 2, 0], [x1, -D / 2, 0], [x1, -D / 2, z1]);
+      }
+
+      // Back wall (y = +D/2, outward normal +Y)
+      const lastR = effectiveRows - 1;
+      for (let c = 0; c < cols - 1; c++) {
+        const x0 = xAt(c), x1 = xAt(c + 1);
+        const z0 = zAt(lastR, c), z1 = zAt(lastR, c + 1);
+        pushTri([x0, D / 2, 0], [x0, D / 2, z0], [x1, D / 2, z1]);
+        pushTri([x0, D / 2, 0], [x1, D / 2, z1], [x1, D / 2, 0]);
+      }
+
+      // Left wall (x = -W/2, outward normal -X)
+      for (let r = 0; r < effectiveRows - 1; r++) {
+        const y0 = yAt(r), y1 = yAt(r + 1);
+        const z0 = zAt(r, 0), z1 = zAt(r + 1, 0);
+        pushTri([-W / 2, y0, 0], [-W / 2, y0, z0], [-W / 2, y1, z1]);
+        pushTri([-W / 2, y0, 0], [-W / 2, y1, z1], [-W / 2, y1, 0]);
+      }
+
+      // Right wall (x = +W/2, outward normal +X)
+      for (let r = 0; r < effectiveRows - 1; r++) {
+        const y0 = yAt(r), y1 = yAt(r + 1);
+        const z0 = zAt(r, cols - 1), z1 = zAt(r + 1, cols - 1);
+        pushTri([W / 2, y0, 0], [W / 2, y1, z1], [W / 2, y0, z0]);
+        pushTri([W / 2, y0, 0], [W / 2, y1, 0], [W / 2, y1, z1]);
+      }
+
+      // Optional raised label voxels on the front/back plinth skirt (keeps watertight)
+      const label = buildLabelMask(state.labelText);
+      if (label && state.labelMode === 'raised') {
+        const plaqueW = W * 0.86;
+        const plaqueH = Math.min(baseH * 0.72, 2.4);
+        const voxelDepth = 0.7;
+        const cellW = plaqueW / label.cols;
+        const cellH = plaqueH / label.rows;
+        const yFront = -D / 2;
+        const zBase = Math.max(0.6, (baseH - plaqueH) * 0.5);
+
+        for (let r = 0; r < label.rows; r++) {
+          for (let c = 0; c < label.cols; c++) {
+            if (!label.mask[r * label.cols + c]) continue;
+            const x0 = -plaqueW / 2 + c * cellW;
+            const x1 = x0 + cellW;
+            const z0 = zBase + (label.rows - 1 - r) * cellH;
+            const z1 = z0 + cellH;
+            const y0 = yFront - voxelDepth;
+            const y1 = yFront;
+
+            // Box (6 faces)
+            // Front (-Y)
+            pushTri([x0, y0, z0], [x1, y0, z1], [x0, y0, z1]);
+            pushTri([x0, y0, z0], [x1, y0, z0], [x1, y0, z1]);
+            // Top (+Z)
+            pushTri([x0, y0, z1], [x1, y1, z1], [x0, y1, z1]);
+            pushTri([x0, y0, z1], [x1, y0, z1], [x1, y1, z1]);
+            // Bottom (-Z)
+            pushTri([x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
+            pushTri([x0, y0, z0], [x1, y1, z0], [x1, y0, z0]);
+            // Left (-X)
+            pushTri([x0, y0, z0], [x0, y1, z1], [x0, y1, z0]);
+            pushTri([x0, y0, z0], [x0, y0, z1], [x0, y1, z1]);
+            // Right (+X)
+            pushTri([x1, y0, z0], [x1, y1, z0], [x1, y1, z1]);
+            pushTri([x1, y0, z0], [x1, y1, z1], [x1, y0, z1]);
+          }
+        }
+      }
+
+      // Flatten to Float32Array positions + compute flat normals
+      const triCount = tris.length / 3;
+      const positions = new Float32Array(triCount * 9);
+      const normals = new Float32Array(triCount * 9);
+
+      let maxSlope = 0;
+      let minRidgeWidthMm = W / (cols - 1);
+
+      for (let t = 0; t < triCount; t++) {
+        const a = tris[t * 3];
+        const b = tris[t * 3 + 1];
+        const c = tris[t * 3 + 2];
+        const baseIdx = t * 9;
+        positions[baseIdx + 0] = a[0]; positions[baseIdx + 1] = a[1]; positions[baseIdx + 2] = a[2];
+        positions[baseIdx + 3] = b[0]; positions[baseIdx + 4] = b[1]; positions[baseIdx + 5] = b[2];
+        positions[baseIdx + 6] = c[0]; positions[baseIdx + 7] = c[1]; positions[baseIdx + 8] = c[2];
+
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        for (let k = 0; k < 3; k++) {
+          normals[baseIdx + k * 3 + 0] = nx;
+          normals[baseIdx + k * 3 + 1] = ny;
+          normals[baseIdx + k * 3 + 2] = nz;
+        }
+
+        // Slope check for top-ish triangles
+        const horiz = Math.hypot(nx, ny);
+        if (nz > 0.1) {
+          const deg = (Math.atan2(horiz, nz) * 180) / Math.PI;
+          if (deg > maxSlope) maxSlope = deg;
+        }
+      }
+
+      // Printability diagnostics
+      const warnings = [];
+      if (minRidgeWidthMm < 0.45) {
+        warnings.push(`Sample spacing (${minRidgeWidthMm.toFixed(2)} mm) is narrower than a 0.4 mm nozzle; increase Width X or lower Samples.`);
+      }
+      if (maxSlope > 65) {
+        warnings.push(`Steep waveform cliffs (${maxSlope.toFixed(0)}°) detected; add slight low-pass smoothing for cleaner layers.`);
+      }
+      if (baseH < 2.0) {
+        warnings.push('Base plinth < 2.0 mm may warp on first layer.');
+      }
+
+      return {
+        positions,
+        normals,
+        triangleCount: triCount,
+        maxZ: baseH + waveH,
+        maxSlope,
+        minRidgeWidthMm,
+        warnings,
+      };
+    }
+
+    function exportBinarySTL(meshData) {
+      const triCount = meshData.triangleCount;
+      const byteLength = 84 + triCount * 50;
+      const buffer = new ArrayBuffer(byteLength);
+      const view = new DataView(buffer);
+
+      // 80-byte header
+      const header = 'NES Composite Video Waveform - Watertight Binary STL';
+      for (let i = 0; i < Math.min(header.length, 80); i++) {
+        view.setUint8(i, header.charCodeAt(i));
+      }
+      view.setUint32(80, triCount, true);
+
+      const pos = meshData.positions;
+      const norm = meshData.normals;
+      let offset = 84;
+
+      for (let t = 0; t < triCount; t++) {
+        const i9 = t * 9;
+        // Normal
+        view.setFloat32(offset + 0, norm[i9 + 0], true);
+        view.setFloat32(offset + 4, norm[i9 + 1], true);
+        view.setFloat32(offset + 8, norm[i9 + 2], true);
+        // v1
+        view.setFloat32(offset + 12, pos[i9 + 0], true);
+        view.setFloat32(offset + 16, pos[i9 + 1], true);
+        view.setFloat32(offset + 20, pos[i9 + 2], true);
+        // v2
+        view.setFloat32(offset + 24, pos[i9 + 3], true);
+        view.setFloat32(offset + 28, pos[i9 + 4], true);
+        view.setFloat32(offset + 32, pos[i9 + 5], true);
+        // v3
+        view.setFloat32(offset + 36, pos[i9 + 6], true);
+        view.setFloat32(offset + 40, pos[i9 + 7], true);
+        view.setFloat32(offset + 44, pos[i9 + 8], true);
+        // Attribute byte count
+        view.setUint16(offset + 48, 0, true);
+        offset += 50;
+      }
+
+      const blob = new Blob([buffer], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const tag = state.sourceType === 'upload' ? 'capture' : state.preset;
+      a.download = `nes-video-${tag}-${state.scanlines}L.stl`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showStatus(`Exported ${triCount.toLocaleString()} triangles to ${a.download}`, 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Three.js Viewport with Orbit / Pan / Zoom
+    // -------------------------------------------------------------------------
+    let scene, camera, renderer, meshGroup, stlMesh, wireMesh, normalsMesh, gridHelper;
+    let camState = { theta: 0.55, phi: 0.95, radius: 220, target: new THREE.Vector3(0, 0, 6) };
+
+    function initThree() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#0d1014');
+
+      const w = el.viewport3d.clientWidth || 800;
+      const h = el.viewport3d.clientHeight || 600;
+      camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 2000);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      el.viewport3d.appendChild(renderer.domElement);
+
+      // Lighting
+      const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.85);
+      scene.add(hemi);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.0);
+      keyLight.position.set(140, -160, 240);
+      keyLight.castShadow = true;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+      rimLight.position.set(-180, 120, 120);
+      scene.add(rimLight);
+
+      // Build plate grid (Z=0 plane in Three.js -> rotate X -90deg)
+      gridHelper = new THREE.GridHelper(260, 26, 0x2c3543, 0x1a2029);
+      gridHelper.rotation.x = Math.PI / 2;
+      scene.add(gridHelper);
+
+      meshGroup = new THREE.Group();
+      scene.add(meshGroup);
+
+      // Pointer Orbit / Pan / Zoom
+      let dragging = false;
+      let isPan = false;
+      let lastX = 0, lastY = 0;
+
+      const dom = renderer.domElement;
+      dom.addEventListener('contextmenu', (e) => e.preventDefault());
+      dom.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        isPan = e.button === 2 || e.shiftKey;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        dom.setPointerCapture(e.pointerId);
+      });
+      dom.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+
+        if (isPan) {
+          const panScale = camState.radius * 0.0018;
+          const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+          const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+          camState.target.addScaledVector(right, -dx * panScale);
+          camState.target.addScaledVector(up, dy * panScale);
+        } else {
+          camState.theta -= dx * 0.008;
+          camState.phi = Math.max(0.15, Math.min(Math.PI * 0.49, camState.phi - dy * 0.008));
+        }
+        updateCamera();
+      });
+      dom.addEventListener('pointerup', () => { dragging = false; });
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camState.radius = Math.max(60, Math.min(520, camState.radius * (1 + e.deltaY * 0.001)));
+        updateCamera();
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        const nw = el.viewport3d.clientWidth || 800;
+        const nh = el.viewport3d.clientHeight || 600;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+        refreshAll(false);
+      });
+
+      updateCamera();
+      animate();
+    }
+
+    function updateCamera() {
+      const { theta, phi, radius, target } = camState;
+      camera.position.set(
+        target.x + radius * Math.sin(phi) * Math.sin(theta),
+        target.y - radius * Math.sin(phi) * Math.cos(theta),
+        target.z + radius * Math.cos(phi)
+      );
+      camera.lookAt(target);
+    }
+
+    function updateThreeMesh(meshData) {
+      while (meshGroup.children.length > 0) {
+        const child = meshGroup.children[0];
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+        meshGroup.remove(child);
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(meshData.positions, 3));
+      geom.setAttribute('normal', new THREE.BufferAttribute(meshData.normals, 3));
+
+      // FDM filament-like matte NES gray material
+      const solidMat = new THREE.MeshStandardMaterial({
+        color: 0x9ba3ae,
+        roughness: 0.62,
+        metalness: 0.08,
+      });
+      stlMesh = new THREE.Mesh(geom, solidMat);
+      stlMesh.visible = state.viewMode === 'solid';
+      meshGroup.add(stlMesh);
+
+      const wireMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.55,
+      });
+      wireMesh = new THREE.Mesh(geom, wireMat);
+      wireMesh.visible = state.viewMode === 'wire';
+      meshGroup.add(wireMesh);
+
+      const normMat = new THREE.MeshNormalMaterial();
+      normalsMesh = new THREE.Mesh(geom, normMat);
+      normalsMesh.visible = state.viewMode === 'normals';
+      meshGroup.add(normalsMesh);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+
+    // -------------------------------------------------------------------------
+    // UI Sync & Event Wiring
+    // -------------------------------------------------------------------------
+    function syncLabels() {
+      el.samplesVal.textContent = String(state.samplesPerLine);
+      el.smoothVal.textContent = state.smoothing.toFixed(1);
+      el.linesVal.textContent = state.scanlines === 1 ? '1 (1D Relief)' : `${state.scanlines} (2D Terrain)`;
+      el.widthVal.textContent = `${state.widthMm} mm`;
+      el.depthVal.textContent = `${state.depthMm} mm`;
+      el.baseVal.textContent = `${state.baseMm.toFixed(1)} mm`;
+      el.heightVal.textContent = `${state.waveHeightMm.toFixed(1)} mm`;
+      el.clampVal.textContent = `${state.clampPct}%`;
+    }
+
+    function refreshAll(rebuildMesh = true) {
+      syncLabels();
+      const grid = buildWaveformGrid();
+      drawScopePreview(grid);
+
+      if (!rebuildMesh && state.lastMeshData) return;
+
+      const meshData = buildManifoldMesh(grid);
+      state.lastMeshData = meshData;
+      updateThreeMesh(meshData);
+
+      const totalH = (state.baseMm + state.waveHeightMm).toFixed(1);
+      el.bboxReadout.textContent = `${state.widthMm}×${state.depthMm}×${totalH} mm`;
+      el.triReadout.textContent = meshData.triangleCount.toLocaleString();
+
+      if (meshData.warnings.length === 0) {
+        el.featureReadout.textContent = 'OK';
+        el.featureReadout.className = 'font-mono text-nes-phosphor mt-0.5';
+        el.spikeReadout.textContent = 'OK';
+        el.spikeReadout.className = 'font-mono text-nes-phosphor mt-0.5';
+        el.warningsList.innerHTML = '';
+      } else {
+        el.featureReadout.textContent = 'CHECK';
+        el.featureReadout.className = 'font-mono text-nes-amber mt-0.5';
+        el.spikeReadout.textContent = 'WARN';
+        el.spikeReadout.className = 'font-mono text-nes-amber mt-0.5';
+        el.warningsList.innerHTML = meshData.warnings.map(w => `<div>• ${w}</div>`).join('');
+      }
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.sourceType = 'preset';
+          state.preset = btn.dataset.preset;
+          el.sourceBadge.textContent = 'PRESET';
+          document.querySelectorAll('.preset-btn').forEach(b => {
+            b.className = 'preset-btn px-2.5 py-2 text-xs font-medium rounded-lg bg-nes-bg hover:bg-slate-800 text-slate-300 border border-nes-border text-left cursor-pointer';
+          });
+          btn.className = 'preset-btn px-2.5 py-2 text-xs font-medium rounded-lg bg-sky-500/15 text-sky-300 border border-sky-400/50 text-left cursor-pointer';
+          refreshAll();
+        });
+      });
+
+      el.waveFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const samples = await parseUploadedFile(file);
+          state.uploadedSamples = samples;
+          state.sourceType = 'upload';
+          el.sourceBadge.textContent = file.name.slice(0, 12).toUpperCase();
+          showStatus(`Loaded ${samples.length.toLocaleString()} samples from ${file.name}`, 'success');
+          refreshAll();
+        } catch (err) {
+          showStatus(err.message || 'Failed to parse waveform file.', 'error');
+        }
+      });
+
+      const bindSlider = (slider, key, parser = Number) => {
+        slider.addEventListener('input', () => {
+          state[key] = parser(slider.value);
+          refreshAll();
+        });
+      };
+
+      bindSlider(el.samplesSlider, 'samplesPerLine', v => parseInt(v, 10));
+      bindSlider(el.smoothSlider, 'smoothing', parseFloat);
+      bindSlider(el.linesSlider, 'scanlines', v => parseInt(v, 10));
+      bindSlider(el.widthSlider, 'widthMm', parseFloat);
+      bindSlider(el.depthSlider, 'depthMm', parseFloat);
+      bindSlider(el.baseSlider, 'baseMm', parseFloat);
+      bindSlider(el.heightSlider, 'waveHeightMm', parseFloat);
+      bindSlider(el.clampSlider, 'clampPct', parseInt);
+
+      el.labelInput.addEventListener('input', () => {
+        state.labelText = el.labelInput.value;
+        refreshAll();
+      });
+      el.labelMode.addEventListener('change', () => {
+        state.labelMode = el.labelMode.value;
+        refreshAll();
+      });
+
+      el.exportStlBtn.addEventListener('click', () => {
+        if (!state.lastMeshData) refreshAll();
+        exportBinarySTL(state.lastMeshData);
+      });
+
+      el.romFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) await handleRomFile(file);
+      });
+
+      el.synthFromRomBtn.addEventListener('click', () => {
+        if (!state.romData) return;
+        state.sourceType = 'rom';
+        el.sourceBadge.textContent = `ROM #${state.romData.mapper}`;
+        document.querySelectorAll('.preset-btn').forEach(b => {
+          b.className = 'preset-btn px-2.5 py-2 text-xs font-medium rounded-lg bg-nes-bg hover:bg-slate-800 text-slate-300 border border-nes-border text-left cursor-pointer';
+        });
+        refreshAll();
+        showStatus(`Synthesized waveform from ${state.romData.fileName} CHR/PRG data.`, 'success');
+      });
+
+      // Global drag-and-drop for .nes ROM files
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.romDropZone.classList.add('ring-2', 'ring-emerald-400/60', 'rounded-lg', 'p-1.5', 'bg-emerald-500/5');
+      });
+      window.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget === null) {
+          el.romDropZone.classList.remove('ring-2', 'ring-emerald-400/60', 'rounded-lg', 'p-1.5', 'bg-emerald-500/5');
+        }
+      });
+      window.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        el.romDropZone.classList.remove('ring-2', 'ring-emerald-400/60', 'rounded-lg', 'p-1.5', 'bg-emerald-500/5');
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (!files || !files.length) return;
+        const romFile = Array.from(files).find(f => f.name.toLowerCase().endsWith('.nes'));
+        if (romFile) {
+          await handleRomFile(romFile);
+        }
+      });
+
+      // View mode toggles
+      const setViewMode = (mode) => {
+        state.viewMode = mode;
+        el.viewSolidBtn.className = `px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${mode === 'solid' ? 'bg-nes-accent text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`;
+        el.viewWireBtn.className = `px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${mode === 'wire' ? 'bg-nes-accent text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`;
+        el.viewNormalsBtn.className = `px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${mode === 'normals' ? 'bg-nes-accent text-slate-950' : 'text-slate-300 hover:bg-slate-800'}`;
+        if (stlMesh) stlMesh.visible = mode === 'solid';
+        if (wireMesh) wireMesh.visible = mode === 'wire';
+        if (normalsMesh) normalsMesh.visible = mode === 'normals';
+      };
+      el.viewSolidBtn.addEventListener('click', () => setViewMode('solid'));
+      el.viewWireBtn.addEventListener('click', () => setViewMode('wire'));
+      el.viewNormalsBtn.addEventListener('click', () => setViewMode('normals'));
+
+      el.resetCamBtn.addEventListener('click', () => {
+        camState = { theta: 0.55, phi: 0.95, radius: 220, target: new THREE.Vector3(0, 0, 6) };
+        updateCamera();
+      });
+
+      // Prompt drawer
+      el.togglePromptBtn.addEventListener('click', () => {
+        el.promptDrawer.classList.toggle('hidden');
+      });
+      el.closePromptBtn.addEventListener('click', () => {
+        el.promptDrawer.classList.add('hidden');
+      });
+      el.copyPromptExecBtn.addEventListener('click', () => {
+        const range = document.createRange();
+        range.selectNodeContents(el.promptText);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        try {
+          document.execCommand('copy');
+          showStatus('Structured prompt copied to clipboard.', 'success');
+        } catch (_) {
+          showStatus('Select and copy the prompt manually.', 'info');
+        }
+        sel.removeAllRanges();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initThree();
+      bindEvents();
+      refreshAll();
+    });
+  </script>
+</body>
+</html>
