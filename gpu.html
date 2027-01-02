@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>TM-ND-144 Analog GPU — Coupled Spatial Shader &amp; Spike Rasterizer</title>
+<title>TM-ND-144 Analog GPU — 1280×800 Half-M1 Coupled Spatial Shader</title>
 <style>
   :root {
     --bg: #04070d;
@@ -22,7 +22,7 @@
   }
   * { box-sizing: border-box; user-select: none; }
   html, body {
-    margin: 0; padding: 0; width: 100%; min-height: 100vh;
+    margin: 0; padding: 0; width: 100%; min-height: 800px;
     background: radial-gradient(circle at 50% 18%, #0d1d35 0%, #04070d 78%);
     color: var(--ink);
     font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -30,12 +30,13 @@
   }
 
   .app {
-    max-width: 1560px;
+    width: 100%;
+    max-width: 1280px;
     margin: 0 auto;
-    padding: 10px 12px 14px;
+    padding: 10px 14px 14px;
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 8px;
   }
 
   /* Top Control Bar */
@@ -72,7 +73,7 @@
     border: 1px solid var(--stroke);
     border-radius: 6px;
     padding: 5px 9px;
-    font-size: 10.5px;
+    font-size: 11px;
     cursor: pointer;
     font-variant-numeric: tabular-nums;
   }
@@ -89,7 +90,7 @@
   .telemetry-row {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 7px;
+    gap: 6px;
   }
   .kpi {
     background: var(--panel);
@@ -98,13 +99,13 @@
     padding: 5px 8px;
     font-variant-numeric: tabular-nums;
   }
-  .kpi .k { font-size: 8.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; display: block; }
-  .kpi .v { font-size: 12.5px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--ice); }
+  .kpi .k { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; display: block; }
+  .kpi .v { font-size: 13px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--ice); }
 
   /* Main Split Workspace */
   .workspace {
     display: grid;
-    grid-template-columns: 1fr 365px;
+    grid-template-columns: 1fr 330px;
     gap: 10px;
     align-items: stretch;
   }
@@ -124,12 +125,12 @@
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
   }
   .card-title {
-    font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cyan);
+    font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--cyan);
   }
   .brush-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .badge {
-    font-size: 9.5px; font-family: ui-monospace, monospace;
-    padding: 2px 7px; border-radius: 4px;
+    font-size: 10px; font-family: ui-monospace, monospace;
+    padding: 2px 7px; border-radius: 5px;
     background: rgba(14,28,48,0.92); border: 1px solid rgba(125,211,252,0.22); color: var(--ice);
   }
 
@@ -138,6 +139,7 @@
     width: 100%;
     flex: 1;
     min-height: 440px;
+    aspect-ratio: 16 / 10;
     background: #02050a;
     border: 1px solid rgba(56,189,248,0.28);
     border-radius: 8px;
@@ -157,7 +159,7 @@
     background: rgba(4, 15, 28, 0.78);
     color: var(--emerald);
     font-family: ui-monospace, monospace;
-    font-size: 13px;
+    font-size: 14px;
     letter-spacing: 0.08em;
     pointer-events: none;
   }
@@ -167,7 +169,6 @@
     width: 100%;
     height: 100%;
     display: block;
-    image-rendering: pixelated;
     cursor: crosshair;
     touch-action: none;
   }
@@ -195,11 +196,11 @@
     background: var(--panel-2);
     border: 1px solid rgba(125,211,252,0.16);
     border-radius: 8px;
-    padding: 8px 9px;
-    display: flex; flex-direction: column; gap: 6px;
+    padding: 7px 9px;
+    display: flex; flex-direction: column; gap: 5px;
   }
   .sub-title {
-    font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--cyan); font-weight: 700;
+    font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.11em; color: var(--cyan); font-weight: 700;
   }
   .scope-legend {
     display: flex; justify-content: space-between;
@@ -212,7 +213,7 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #scopeCanvas {
-    width: 100%; height: 108px; display: block;
+    width: 100%; height: 92px; display: block;
     background: #03060c; border: 1px solid rgba(56,189,248,0.22); border-radius: 6px;
   }
   .cell-grid {
@@ -220,13 +221,13 @@
     font-variant-numeric: tabular-nums;
   }
   .cell-kpi {
-    background: #040a14; border: 1px solid rgba(125,211,252,0.14); border-radius: 5px; padding: 4px 6px;
+    background: #040a14; border: 1px solid rgba(125,211,252,0.14); border-radius: 6px; padding: 4px 6px;
   }
   .cell-kpi .k { font-size: 8px; color: var(--muted); display: block; text-transform: uppercase; }
   .cell-kpi .v { font-size: 11px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--ice); }
 
   .slider-row {
-    display: grid; grid-template-columns: 92px 1fr 44px; gap: 6px; align-items: center;
+    display: grid; grid-template-columns: 82px 1fr 48px; gap: 6px; align-items: center;
     font-size: 10px; font-family: ui-monospace, monospace; color: var(--muted);
   }
   .slider-row strong { color: var(--ice); text-align: right; }
@@ -239,9 +240,9 @@
     background: var(--panel);
     border: 1px solid var(--stroke);
     border-radius: 10px;
-    padding: 8px 11px;
+    padding: 8px 12px;
     display: grid;
-    grid-template-columns: 1.45fr 1fr;
+    grid-template-columns: 1.35fr 1fr;
     gap: 10px;
     align-items: center;
   }
@@ -251,7 +252,7 @@
   }
   .arch-node {
     background: #040b16; border: 1px solid rgba(56,189,248,0.28); border-radius: 6px;
-    padding: 5px 7px; color: var(--ice);
+    padding: 4px 8px; color: var(--ice);
   }
   .arch-node.warn { border-color: rgba(245,158,11,0.45); color: #fde68a; }
   .arch-node.ok { border-color: rgba(52,211,153,0.45); color: #a7f3d0; }
@@ -261,9 +262,11 @@
   .kernel-box { display: flex; flex-direction: column; gap: 5px; }
   .kernel-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 
-  @media (max-width: 1120px) {
+  @media (max-width: 1023px) {
+    html, body { min-height: 100vh; }
     .telemetry-row { grid-template-columns: repeat(4, 1fr); }
     .workspace { grid-template-columns: 1fr; }
+    .fb-wrap { min-height: 360px; aspect-ratio: 16 / 10; }
     .bottom-strip { grid-template-columns: 1fr; }
   }
   @media (max-width: 640px) {
@@ -280,7 +283,7 @@
       <div class="dot"></div>
       <div>
         <h1>TM-ND-144 Analog GPU</h1>
-        <div class="sub">Coupled Spatial Shader &amp; Spike Rasterizer • 72 Mated LIF Lanes (96×64 Framebuffer)</div>
+        <div class="sub">Coupled Spatial Shader &amp; Spike Rasterizer • 72 Mated LIF Lanes (1280×800 Half-M1 Framebuffer)</div>
       </div>
     </div>
 
@@ -318,27 +321,27 @@
       <div class="card-head">
         <span class="card-title" id="fbTitle">Analog Framebuffer — Edge Filter (Diffusion)</span>
         <div class="brush-bar">
-          <button class="brush-btn cyan active" data-brush="inject">Inject Charge</button>
-          <button class="brush-btn rose" data-brush="flush">Flush Spike</button>
-          <button class="brush-btn" data-brush="cool">Cool / Leak</button>
-          <button class="brush-btn violet" data-brush="probe">Probe Cell</button>
-          <span class="badge" id="probeCoord">PX (48, 32)</span>
+          <button class="brush-btn cyan active" data-brush="inject">Inject</button>
+          <button class="brush-btn rose" data-brush="flush">Flush</button>
+          <button class="brush-btn" data-brush="cool">Cool</button>
+          <button class="brush-btn violet" data-brush="probe">Probe</button>
+          <span class="badge" id="probeCoord">PX (640, 400)</span>
         </div>
       </div>
 
       <div class="fb-wrap" id="fbWrap">
-        <div class="drop-hint">DROP IMAGE TO LOAD 96×64 FRAMEBUFFER</div>
-        <canvas id="fbCanvas" width="96" height="64"></canvas>
-        <canvas id="overlayCanvas" width="960" height="520"></canvas>
+        <div class="drop-hint">DROP IMAGE TO LOAD 1280×800 FRAMEBUFFER</div>
+        <canvas id="fbCanvas" width="1280" height="800"></canvas>
+        <canvas id="overlayCanvas" width="1280" height="800"></canvas>
       </div>
 
       <div class="fb-footer">
         <div class="overlay-toggles">
-          <label><input id="togMatrix" type="checkbox" checked /> TM-72 Matrix Overlay</label>
-          <label><input id="togRing" type="checkbox" checked /> ND-72 Polar Ring</label>
-          <label><input id="togTear" type="checkbox" checked /> Rail Sag Scanline Tear</label>
+          <label><input id="togMatrix" type="checkbox" checked /> TM-72 Matrix</label>
+          <label><input id="togRing" type="checkbox" checked /> ND-72 Ring</label>
+          <label><input id="togTear" type="checkbox" checked /> Rail Sag Tear</label>
         </div>
-        <span id="kernelReadout">Kernel: Laplacian Edge + R_diff</span>
+        <span id="kernelReadout">Kernel: Laplacian Edge + R_diff (1280×800)</span>
       </div>
     </section>
 
@@ -349,7 +352,7 @@
           <span class="sub-title">Dual-Trace Oscilloscope</span>
           <span class="badge" id="scopeLaneBadge">Pair 00</span>
         </div>
-        <canvas id="scopeCanvas" width="340" height="108"></canvas>
+        <canvas id="scopeCanvas" width="310" height="92"></canvas>
         <div class="scope-legend">
           <span><span style="color:#f59e0b">■</span> T_CACHE</span>
           <span><span style="color:#a78bfa">■</span> S_CACHE</span>
@@ -367,19 +370,19 @@
       </div>
 
       <div class="subcard">
-        <div class="sub-title" style="color:#34d399">Framebuffer Graphics</div>
+        <div class="sub-title" style="color:#34d399">Framebuffer Graphics (1/2 M1)</div>
         <input id="imgFileInput" type="file" accept="image/*" style="display:none" />
         <div class="dock-stack-2">
           <button id="btnLoadImg" class="cyan">⬆ Load Image</button>
           <button id="btnClearImg">✕ Clear GFX</button>
         </div>
         <div class="stamp-row">
-          <input id="txtStamp" type="text" placeholder="Stamp text (e.g. TM-72)" maxlength="14" />
+          <input id="txtStamp" type="text" placeholder="Stamp text (TM-72)" maxlength="14" />
           <button id="btnStampText" class="amber">Stamp</button>
         </div>
         <div class="slider-row">
           <label for="selFitMode">Fit Mode</label>
-          <select id="selFitMode" style="width:100%;padding:2px 4px;font-size:9.5px;">
+          <select id="selFitMode" style="width:100%;padding:3px 5px;font-size:10px;">
             <option value="cover">Cover</option>
             <option value="contain">Contain</option>
             <option value="stretch">Stretch</option>
@@ -391,7 +394,7 @@
           <input id="sGfxDrive" type="range" min="0" max="2" step="0.05" value="1.00" />
           <strong id="vGfxDrive">1.00</strong>
         </div>
-        <label style="display:flex;align-items:center;gap:6px;font-size:10px;font-family:ui-monospace,monospace;color:#e5f1fb;cursor:pointer;">
+        <label style="display:flex;align-items:center;gap:5px;font-size:10px;font-family:ui-monospace,monospace;color:#e5f1fb;cursor:pointer;">
           <input id="togLockGfx" type="checkbox" checked style="accent-color:#34d399" />
           Pin GFX into inputField
         </label>
@@ -422,16 +425,16 @@
         </div>
         <div class="slider-row">
           <label for="sBrush">Brush R</label>
-          <input id="sBrush" type="range" min="2" max="16" step="1" value="6" />
-          <strong id="vBrush">6px</strong>
+          <input id="sBrush" type="range" min="8" max="160" step="4" value="48" />
+          <strong id="vBrush">48px</strong>
         </div>
       </div>
 
       <div class="subcard">
         <div class="sub-title">Hardware Injectors</div>
         <div class="inj-grid">
-          <button id="btnDropT" class="amber">TM Drop (♂)</button>
-          <button id="btnBurstS" class="violet">ND Burst (♀)</button>
+          <button id="btnDropT" class="amber">TM Drop</button>
+          <button id="btnBurstS" class="violet">ND Burst</button>
           <button id="btnSagRail" class="rose">Rail Sag</button>
         </div>
       </div>
@@ -442,28 +445,28 @@
   <section class="bottom-strip">
     <div>
       <div class="arch-flow">
-        <span class="arch-node">GFX / Pattern / Sensor</span>
+        <span class="arch-node">GFX / Pattern</span>
         <span class="arch-arrow">→</span>
-        <span class="arch-node warn">V_SHARD → Rinj/Dinj → Cbin (72×2)</span>
+        <span class="arch-node warn">V_SHARD → Cbin (72×2)</span>
         <span class="arch-arrow">↔</span>
-        <span class="arch-node">T&lt;-&gt;S Bridge &amp; R_diff</span>
+        <span class="arch-node">T&lt;-&gt;S Bridge</span>
         <span class="arch-arrow">→</span>
-        <span class="arch-node">Ufl Comparator (VTH)</span>
+        <span class="arch-node">Ufl (VTH)</span>
         <span class="arch-arrow">→</span>
-        <span class="arch-node ok">96×64 Spike Framebuffer</span>
+        <span class="arch-node ok">1280×800 FB</span>
       </div>
       <div class="arch-note">
-        <strong>Architecture Note:</strong> Analog Sidecar / Spatial Co-Processor only — no IEEE-754 FP units, no VRAM/ECC, and non-deterministic under <code>VDD_RAIL</code> droop.
+        <strong>Note:</strong> Half of M1 13" native 2560×1600 = 1280×800 (16:10). Coupled solver runs on 160×100 mapped cleanly to 1280×800.
       </div>
     </div>
 
     <div class="kernel-box">
-      <div class="sub-title">Input Pattern / Kernel Presets</div>
+      <div class="sub-title">Input Pattern Presets</div>
       <div class="kernel-btns">
-        <button class="pat-btn cyan active" data-pat="bars">Test Bars</button>
-        <button class="pat-btn" data-pat="sine">Dual Sine</button>
-        <button class="pat-btn" data-pat="noise">Noise Burst</button>
-        <button class="pat-btn" data-pat="checker">Checkerboard</button>
+        <button class="pat-btn cyan active" data-pat="bars">Bars</button>
+        <button class="pat-btn" data-pat="sine">Sine</button>
+        <button class="pat-btn" data-pat="noise">Noise</button>
+        <button class="pat-btn" data-pat="checker">Check</button>
       </div>
     </div>
   </section>
@@ -472,12 +475,13 @@
 <script>
 (() => {
   const N = 72;
-  const FB_W = 96;
-  const FB_H = 64;
-  const FB_LEN = FB_W * FB_H;
+  const FB_W = 1280;
+  const FB_H = 800;
+  const PHYS_W = 160;
+  const PHYS_H = 100;
+  const PHYS_LEN = PHYS_W * PHYS_H;
   const TWO_PI = Math.PI * 2;
 
-  // 3.3V-clamped LIF ODE constants derived from coupled.html & circuit.png
   const PHYS = {
     VDD_RAW: 3.30,
     VREF: 3.30,
@@ -513,17 +517,17 @@
 
   const sim = {
     running: true,
-    shaderMode: "edge",       // edge | raster | plasma
-    couplingMode: "bridged",    // bridged | feedforward | droop
-    pattern: "bars",            // bars | sine | noise | checker
-    brushMode: "inject",        // inject | flush | cool | probe
-    brushRadius: 6,
+    shaderMode: "edge",
+    couplingMode: "bridged",
+    pattern: "bars",
+    brushMode: "inject",
+    brushRadius: 48,
     mateGain: 0.65,
     droopGain: 0.55,
     diffGain: 0.38,
     lfoDrive: 1.00,
     gfxDrive: 1.00,
-    gfxFit: "cover",            // cover | contain | stretch
+    gfxFit: "cover",
     gfxLock: true,
     gfxLoaded: false,
     gfxLabel: "Preset (bars)",
@@ -537,16 +541,16 @@
     syncWindow: [],
     male: makeBank(0, 0),
     female: makeBank(Math.PI / 6, 0.00035),
-    probeX: 48,
-    probeY: 32,
+    probeX: Math.floor(FB_W / 2),
+    probeY: Math.floor(FB_H / 2),
     probeLane: 0,
-    gfxRgb: new Uint8ClampedArray(FB_LEN * 3),
-    gfxLuma: new Float32Array(FB_LEN),
-    inputField: new Float32Array(FB_LEN),
-    chargeField: new Float32Array(FB_LEN),
-    nextField: new Float32Array(FB_LEN),
-    spikeField: new Float32Array(FB_LEN),
-    phaseField: new Float32Array(FB_LEN),
+    gfxRgb: new Uint8ClampedArray(PHYS_LEN * 3),
+    gfxLuma: new Float32Array(PHYS_LEN),
+    inputField: new Float32Array(PHYS_LEN),
+    chargeField: new Float32Array(PHYS_LEN),
+    nextField: new Float32Array(PHYS_LEN),
+    spikeField: new Float32Array(PHYS_LEN),
+    phaseField: new Float32Array(PHYS_LEN),
     togMatrix: true,
     togRing: true,
     togTear: true
@@ -561,16 +565,20 @@
     idx: 0
   };
 
-  // Staging canvas for resampling images & text stamps into 96x64
   const gfxStage = document.createElement("canvas");
-  gfxStage.width = FB_W;
-  gfxStage.height = FB_H;
+  gfxStage.width = PHYS_W;
+  gfxStage.height = PHYS_H;
   const gfxStageCtx = gfxStage.getContext("2d", { willReadFrequently: true });
   let lastLoadedImg = null;
 
   const fbCanvas = document.getElementById("fbCanvas");
   const fbCtx = fbCanvas.getContext("2d");
-  const fbImg = fbCtx.createImageData(FB_W, FB_H);
+
+  const renderScratch = document.createElement("canvas");
+  renderScratch.width = PHYS_W;
+  renderScratch.height = PHYS_H;
+  const renderScratchCtx = renderScratch.getContext("2d");
+  const fbImg = renderScratchCtx.createImageData(PHYS_W, PHYS_H);
 
   function updateGfxStatus() {
     const el = document.getElementById("gfxStatus");
@@ -584,8 +592,8 @@
   }
 
   function applyStageToFramebuffer(label, seedCharge = true) {
-    const imgData = gfxStageCtx.getImageData(0, 0, FB_W, FB_H).data;
-    for (let i = 0; i < FB_LEN; i++) {
+    const imgData = gfxStageCtx.getImageData(0, 0, PHYS_W, PHYS_H).data;
+    for (let i = 0; i < PHYS_LEN; i++) {
       const r = imgData[i * 4];
       const g = imgData[i * 4 + 1];
       const b = imgData[i * 4 + 2];
@@ -607,20 +615,20 @@
   }
 
   function drawImageToStage(img, fit) {
-    gfxStageCtx.clearRect(0, 0, FB_W, FB_H);
+    gfxStageCtx.clearRect(0, 0, PHYS_W, PHYS_H);
     gfxStageCtx.fillStyle = "#02050a";
-    gfxStageCtx.fillRect(0, 0, FB_W, FB_H);
-    const iw = img.naturalWidth || img.width || FB_W;
-    const ih = img.naturalHeight || img.height || FB_H;
-    let dw = FB_W, dh = FB_H, dx = 0, dy = 0;
+    gfxStageCtx.fillRect(0, 0, PHYS_W, PHYS_H);
+    const iw = img.naturalWidth || img.width || PHYS_W;
+    const ih = img.naturalHeight || img.height || PHYS_H;
+    let dw = PHYS_W, dh = PHYS_H, dx = 0, dy = 0;
     if (fit === "cover") {
-      const scale = Math.max(FB_W / iw, FB_H / ih);
+      const scale = Math.max(PHYS_W / iw, PHYS_H / ih);
       dw = iw * scale; dh = ih * scale;
-      dx = (FB_W - dw) * 0.5; dy = (FB_H - dh) * 0.5;
+      dx = (PHYS_W - dw) * 0.5; dy = (PHYS_H - dh) * 0.5;
     } else if (fit === "contain") {
-      const scale = Math.min(FB_W / iw, FB_H / ih);
+      const scale = Math.min(PHYS_W / iw, PHYS_H / ih);
       dw = iw * scale; dh = ih * scale;
-      dx = (FB_W - dw) * 0.5; dy = (FB_H - dh) * 0.5;
+      dx = (PHYS_W - dw) * 0.5; dy = (PHYS_H - dh) * 0.5;
     }
     gfxStageCtx.drawImage(img, dx, dy, dw, dh);
   }
@@ -644,21 +652,20 @@
     if (sim.gfxLoaded && lastLoadedImg) {
       drawImageToStage(lastLoadedImg, sim.gfxFit);
     } else {
-      gfxStageCtx.drawImage(fbCanvas, 0, 0, FB_W, FB_H);
+      gfxStageCtx.drawImage(renderScratch, 0, 0, PHYS_W, PHYS_H);
     }
     gfxStageCtx.fillStyle = "#e5f1fb";
     gfxStageCtx.strokeStyle = "#04070d";
-    gfxStageCtx.lineWidth = 2;
-    gfxStageCtx.font = "bold 16px ui-monospace, monospace";
+    gfxStageCtx.lineWidth = 3;
+    gfxStageCtx.font = "bold 24px ui-monospace, monospace";
     gfxStageCtx.textAlign = "center";
     gfxStageCtx.textBaseline = "middle";
-    gfxStageCtx.strokeText(clean, FB_W * 0.5, FB_H * 0.5);
-    gfxStageCtx.fillText(clean, FB_W * 0.5, FB_H * 0.5);
+    gfxStageCtx.strokeText(clean, PHYS_W * 0.5, PHYS_H * 0.5);
+    gfxStageCtx.fillText(clean, PHYS_W * 0.5, PHYS_H * 0.5);
     lastLoadedImg = null;
     applyStageToFramebuffer(`TXT:${clean.slice(0, 10)}`, true);
   }
 
-  // Optional Web Audio analog-CV / flush synth
   let audioCtx = null, audioOn = false, lastTick = 0;
   function playFlushCV(freq, vol = 0.022) {
     if (!audioOn || !audioCtx) return;
@@ -676,13 +683,10 @@
     osc.start(now); osc.stop(now + 0.075);
   }
 
-  // =========================================================================
-  // PATTERN GENERATOR (Test Bars, Dual Sine, Noise Burst, Checkerboard)
-  // =========================================================================
   function seedPattern(pat, keepCustom = false) {
     sim.pattern = pat;
     if (keepCustom && sim.gfxLoaded) {
-      for (let i = 0; i < FB_LEN; i++) {
+      for (let i = 0; i < PHYS_LEN; i++) {
         sim.inputField[i] = sim.gfxLuma[i];
         sim.chargeField[i] = Math.min(1, sim.gfxLuma[i] * 0.92);
       }
@@ -691,34 +695,31 @@
     sim.gfxLoaded = false;
     lastLoadedImg = null;
     updateGfxStatus();
-    for (let y = 0; y < FB_H; y++) {
-      for (let x = 0; x < FB_W; x++) {
-        const idx = y * FB_W + x;
+    for (let y = 0; y < PHYS_H; y++) {
+      for (let x = 0; x < PHYS_W; x++) {
+        const idx = y * PHYS_W + x;
         let v = 0.2;
         if (pat === "bars") {
-          const band = Math.floor((x / FB_W) * 8);
+          const band = Math.floor((x / PHYS_W) * 8);
           v = band / 7;
         } else if (pat === "sine") {
-          const s1 = 0.5 + 0.5 * Math.sin(x * 0.22);
-          const s2 = 0.5 + 0.5 * Math.cos(y * 0.28 + x * 0.08);
+          const s1 = 0.5 + 0.5 * Math.sin(x * 0.14);
+          const s2 = 0.5 + 0.5 * Math.cos(y * 0.18 + x * 0.05);
           v = 0.5 * (s1 + s2);
         } else if (pat === "noise") {
           v = Math.random() > 0.72 ? 0.65 + Math.random() * 0.35 : Math.random() * 0.25;
         } else if (pat === "checker") {
-          const c = ((x >> 3) ^ (y >> 3)) & 1;
+          const c = ((x >> 4) ^ (y >> 4)) & 1;
           v = c ? 0.92 : 0.12;
         }
         sim.inputField[idx] = v;
         sim.chargeField[idx] = v * 0.85;
-        sim.phaseField[idx] = ((x * 0.13 + y * 0.19) % 1) * TWO_PI;
+        sim.phaseField[idx] = ((x * 0.08 + y * 0.12) % 1) * TWO_PI;
       }
     }
   }
   seedPattern("bars");
 
-  // =========================================================================
-  // 72-LANE COUPLED LIF ODE STEP + SPATIAL DIFFUSION / RASTER / PHASE
-  // =========================================================================
   function stepLIF(dtReal) {
     const totalDt = dtReal * 0.0022 * sim.lfoDrive;
     const sub = 10;
@@ -789,42 +790,40 @@
       sim.coherencePct = Math.min(100, Math.round((sim.syncWindow.length / (N * 1.4)) * 100));
     }
 
-    // Spatial framebuffer diffusion + Ufl flush tone-mapping
     const diff = sim.diffGain * 0.22;
     const leak = 0.025;
     const railScale = sim.vddRail / PHYS.VDD_RAW;
     const normThresh = (sim.vThEff / PHYS.VDD_RAW) * 0.85;
     const gfxGain = sim.gfxLoaded ? sim.gfxDrive : 1.0;
 
-    for (let y = 0; y < FB_H; y++) {
-      const yUp = (y - 1 + FB_H) % FB_H;
-      const yDn = (y + 1) % FB_H;
-      const laneIdx = Math.floor((y / FB_H) * N);
+    for (let y = 0; y < PHYS_H; y++) {
+      const yUp = (y - 1 + PHYS_H) % PHYS_H;
+      const yDn = (y + 1) % PHYS_H;
+      const laneIdx = Math.floor((y / PHYS_H) * N);
       const cellM = sim.male[laneIdx];
       const cellF = sim.female[laneIdx];
       const driveBoost = (cellM.vCache / PHYS.VDD_RAW) * 0.08 + (cellF.flushing ? 0.05 : 0);
 
-      for (let x = 0; x < FB_W; x++) {
-        const xLt = (x - 1 + FB_W) % FB_W;
-        const xRt = (x + 1) % FB_W;
-        const idx = y * FB_W + x;
+      for (let x = 0; x < PHYS_W; x++) {
+        const xLt = (x - 1 + PHYS_W) % PHYS_W;
+        const xRt = (x + 1) % PHYS_W;
+        const idx = y * PHYS_W + x;
 
         const c = sim.chargeField[idx];
         const avgN = 0.25 * (
-          sim.chargeField[yUp * FB_W + x] +
-          sim.chargeField[yDn * FB_W + x] +
-          sim.chargeField[y * FB_W + xLt] +
-          sim.chargeField[y * FB_W + xRt]
+          sim.chargeField[yUp * PHYS_W + x] +
+          sim.chargeField[yDn * PHYS_W + x] +
+          sim.chargeField[y * PHYS_W + xLt] +
+          sim.chargeField[y * PHYS_W + xRt]
         );
         const inp = sim.gfxLoaded && sim.gfxLock ? sim.gfxLuma[idx] : sim.inputField[idx];
         let next = c * (1 - leak) + (avgN - c) * diff + (inp * 0.045 * gfxGain + driveBoost * 0.05) * railScale;
 
-        // Thresholded Ufl spike flush
         if (next >= normThresh) {
           sim.spikeField[idx] = 1.0;
           next = next * 0.22;
           if (sim.couplingMode === "bridged") {
-            const mateIdx = y * FB_W + xRt;
+            const mateIdx = y * PHYS_W + xRt;
             sim.chargeField[mateIdx] = Math.min(1.0, sim.chargeField[mateIdx] + sim.mateGain * 0.08);
           }
         } else {
@@ -832,12 +831,11 @@
         }
         sim.nextField[idx] = Math.max(0, Math.min(1, next));
 
-        // Coupled oscillator phase field
         const pAvg = 0.25 * (
-          sim.phaseField[yUp * FB_W + x] +
-          sim.phaseField[yDn * FB_W + x] +
-          sim.phaseField[y * FB_W + xLt] +
-          sim.phaseField[y * FB_W + xRt]
+          sim.phaseField[yUp * PHYS_W + x] +
+          sim.phaseField[yDn * PHYS_W + x] +
+          sim.phaseField[y * PHYS_W + xLt] +
+          sim.phaseField[y * PHYS_W + xRt]
         );
         const cohPull = (sim.coherencePct / 100) * 0.14 * sim.mateGain;
         sim.phaseField[idx] = (sim.phaseField[idx] + 0.06 * sim.lfoDrive + Math.sin(pAvg - sim.phaseField[idx]) * cohPull + TWO_PI) % TWO_PI;
@@ -849,7 +847,6 @@
       playFlushCV(260 + sim.coherencePct * 5.2 + (sim.male[sim.probeLane].vCache * 90), 0.02);
     }
 
-    // Scope sample for selected probe lane
     const mCell = sim.male[sim.probeLane];
     const fCell = sim.female[sim.probeLane];
     const k = scope.idx;
@@ -860,9 +857,6 @@
     scope.idx = (k + 1) % SCOPE_LEN;
   }
 
-  // =========================================================================
-  // FRAMEBUFFER & OVERLAY RENDERERS
-  // =========================================================================
   const ovCanvas = document.getElementById("overlayCanvas");
   const ovCtx = ovCanvas.getContext("2d");
   const scopeCanvas = document.getElementById("scopeCanvas");
@@ -872,15 +866,15 @@
     const data = fbImg.data;
     const droopSag = Math.max(0, (PHYS.VDD_RAW - sim.vddRail) / 1.0);
 
-    for (let y = 0; y < FB_H; y++) {
+    for (let y = 0; y < PHYS_H; y++) {
       const tearShift = (sim.togTear && droopSag > 0.14 && ((y + Math.floor(sim.t * 4200)) % 9 === 0))
         ? Math.round(Math.sin(sim.t * 9500 + y) * droopSag * 18)
         : 0;
 
-      for (let x = 0; x < FB_W; x++) {
-        const sx = (x + tearShift + FB_W) % FB_W;
-        const idx = y * FB_W + sx;
-        const dst = (y * FB_W + x) * 4;
+      for (let x = 0; x < PHYS_W; x++) {
+        const sx = (x + tearShift + PHYS_W) % PHYS_W;
+        const idx = y * PHYS_W + sx;
+        const dst = (y * PHYS_W + x) * 4;
 
         const q = sim.chargeField[idx];
         const sp = sim.spikeField[idx];
@@ -888,8 +882,8 @@
 
         let r = 0, g = 0, b = 0;
         if (sim.shaderMode === "edge") {
-          const xRt = y * FB_W + ((sx + 1) % FB_W);
-          const yDn = ((y + 1) % FB_H) * FB_W + sx;
+          const xRt = y * PHYS_W + ((sx + 1) % PHYS_W);
+          const yDn = ((y + 1) % PHYS_H) * PHYS_W + sx;
           const edge = Math.min(1, (Math.abs(q - sim.chargeField[xRt]) + Math.abs(q - sim.chargeField[yDn])) * 4.2);
           r = Math.min(255, edge * 245 + sp * 120);
           g = Math.min(255, q * 165 + edge * 140 + sp * 60);
@@ -900,7 +894,6 @@
           g = Math.min(255, sp * 135 + q * 95);
           b = Math.min(255, (1 - pulse) * 90 + sp * 170);
         } else {
-          // Phase Plasma (Kuramoto coherence lock)
           const w1 = 0.5 + 0.5 * Math.sin(ph);
           const w2 = 0.5 + 0.5 * Math.cos(ph + q * 3.1);
           const lock = sim.coherencePct / 100;
@@ -916,7 +909,6 @@
           b = b * (1 - mix) + sim.gfxRgb[idx * 3 + 2] * mix + sp * 50;
         }
 
-        // Rail sag tint
         if (sim.togTear && droopSag > 0.1) {
           r = Math.min(255, r + droopSag * 55);
           g *= Math.max(0.55, 1 - droopSag * 0.35);
@@ -928,54 +920,50 @@
         data[dst + 3] = 255;
       }
     }
-    fbCtx.putImageData(fbImg, 0, 0);
+    renderScratchCtx.putImageData(fbImg, 0, 0);
+    fbCtx.clearRect(0, 0, FB_W, FB_H);
+    fbCtx.drawImage(renderScratch, 0, 0, FB_W, FB_H);
   }
 
   function renderOverlay() {
-    const rect = ovCanvas.parentElement.getBoundingClientRect();
-    const w = Math.max(300, rect.width | 0);
-    const h = Math.max(240, rect.height | 0);
-    if (ovCanvas.width !== w || ovCanvas.height !== h) {
-      ovCanvas.width = w; ovCanvas.height = h;
-    }
+    const w = FB_W;
+    const h = FB_H;
     ovCtx.clearRect(0, 0, w, h);
 
-    // Probe crosshair
     const px = ((sim.probeX + 0.5) / FB_W) * w;
     const py = ((sim.probeY + 0.5) / FB_H) * h;
     ovCtx.strokeStyle = "rgba(253, 230, 138, 0.85)";
-    ovCtx.lineWidth = 1.2;
+    ovCtx.lineWidth = 3;
     ovCtx.beginPath();
-    ovCtx.moveTo(px - 12, py); ovCtx.lineTo(px + 12, py);
-    ovCtx.moveTo(px, py - 12); ovCtx.lineTo(px, py + 12);
+    ovCtx.moveTo(px - 28, py); ovCtx.lineTo(px + 28, py);
+    ovCtx.moveTo(px, py - 28); ovCtx.lineTo(px, py + 28);
     ovCtx.stroke();
 
-    // TM-72 Matrix Overlay (12x6 mini HUD at bottom-left)
     if (sim.togMatrix) {
-      const mw = 168, mh = 84, mx = 12, my = h - mh - 12;
+      const mw = 280, mh = 140, mx = 22, my = h - mh - 22;
       ovCtx.fillStyle = "rgba(4, 10, 20, 0.78)";
       ovCtx.fillRect(mx, my, mw, mh);
       ovCtx.strokeStyle = "rgba(245, 158, 11, 0.55)";
+      ovCtx.lineWidth = 2;
       ovCtx.strokeRect(mx, my, mw, mh);
       const cw = mw / 12, ch = mh / 6;
       for (let i = 0; i < N; i++) {
         const c = i % 12, r = Math.floor(i / 12);
         const cell = sim.male[i];
         ovCtx.fillStyle = cell.flushing ? "#fb7185" : `rgba(245,158,11,${0.15 + (cell.vCache / 3.5) * 0.8})`;
-        ovCtx.fillRect(mx + c * cw + 1, my + r * ch + 1, cw - 2, ch - 2);
+        ovCtx.fillRect(mx + c * cw + 2, my + r * ch + 2, cw - 4, ch - 4);
       }
     }
 
-    // ND-72 Polar Ring Overlay (bottom-right)
     if (sim.togRing) {
-      const rad = 58, cx = w - rad - 16, cy = h - rad - 16;
+      const rad = 92, cx = w - rad - 26, cy = h - rad - 26;
       ovCtx.fillStyle = "rgba(4, 10, 20, 0.74)";
-      ovCtx.beginPath(); ovCtx.arc(cx, cy, rad + 4, 0, TWO_PI); ovCtx.fill();
+      ovCtx.beginPath(); ovCtx.arc(cx, cy, rad + 8, 0, TWO_PI); ovCtx.fill();
       const step = TWO_PI / N;
       for (let i = 0; i < N; i++) {
         const cell = sim.female[i];
         const a0 = i * step, a1 = (i + 1) * step;
-        const rIn = 20, rOut = 20 + (rad - 22) * Math.min(1, cell.vCache / 3.4);
+        const rIn = 32, rOut = 32 + (rad - 36) * Math.min(1, cell.vCache / 3.4);
         ovCtx.fillStyle = cell.flushing ? "#38bdf8" : `rgba(167,139,250,${0.2 + (cell.vCache / 3.5) * 0.78})`;
         ovCtx.beginPath();
         ovCtx.moveTo(cx + Math.cos(a0) * rIn, cy + Math.sin(a0) * rIn);
@@ -1011,9 +999,6 @@
     plot(scope.t, "#f59e0b", 1.9);
   }
 
-  // =========================================================================
-  // GRAPHICS LOADER BINDINGS (File input, Drag & Drop, Paste, Text Stamp)
-  // =========================================================================
   const imgFileInput = document.getElementById("imgFileInput");
   const fbWrap = document.getElementById("fbWrap");
 
@@ -1076,9 +1061,6 @@
     }
   });
 
-  // =========================================================================
-  // INTERACTIONS (Brush Paint, Injectors, Sliders, Audio)
-  // =========================================================================
   let painting = false;
   function applyBrush(clientX, clientY) {
     const rect = fbCanvas.getBoundingClientRect();
@@ -1089,14 +1071,16 @@
 
     if (sim.brushMode === "probe") return;
 
-    const r = sim.brushRadius;
+    const px = Math.floor((x / FB_W) * PHYS_W);
+    const py = Math.floor((y / FB_H) * PHYS_H);
+    const r = Math.max(1, Math.round((sim.brushRadius / FB_W) * PHYS_W));
     const laneCell = sim.male[sim.probeLane];
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (dx * dx + dy * dy > r * r) continue;
-        const px = (x + dx + FB_W) % FB_W;
-        const py = (y + dy + FB_H) % FB_H;
-        const idx = py * FB_W + px;
+        const sx = (px + dx + PHYS_W) % PHYS_W;
+        const sy = (py + dy + PHYS_H) % PHYS_H;
+        const idx = sy * PHYS_W + sx;
         if (sim.brushMode === "inject") {
           sim.chargeField[idx] = Math.min(1, sim.chargeField[idx] + 0.35);
           sim.inputField[idx] = Math.min(1, sim.inputField[idx] + 0.2);
@@ -1133,9 +1117,9 @@
   });
 
   const modeLabels = {
-    edge: ["Analog Framebuffer — Edge Filter (Diffusion)", "Kernel: Laplacian Edge + R_diff"],
-    raster: ["Analog Framebuffer — Spike Raster (Ufl Flush)", "Kernel: Thresholded Comparator Burst"],
-    plasma: ["Analog Framebuffer — Phase Plasma (Lock)", "Kernel: Kuramoto Coherence Lock"]
+    edge: ["Analog Framebuffer — Edge Filter (Diffusion)", "Kernel: Laplacian Edge + R_diff (1280×800)"],
+    raster: ["Analog Framebuffer — Spike Raster (Ufl Flush)", "Kernel: Thresholded Comparator Burst (1280×800)"],
+    plasma: ["Analog Framebuffer — Phase Plasma (Lock)", "Kernel: Kuramoto Coherence Lock (1280×800)"]
   };
   document.getElementById("shaderMode").addEventListener("change", (e) => {
     sim.shaderMode = e.target.value;
@@ -1194,9 +1178,6 @@
     sim.vddRail = Math.max(2.25, sim.vddRail - 0.65);
   });
 
-  // =========================================================================
-  // MAIN LOOP
-  // =========================================================================
   let last = performance.now(), fpsAccum = 0, fpsFrames = 0, fpsVal = 60;
   function loop(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
