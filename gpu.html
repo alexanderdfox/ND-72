@@ -66,7 +66,7 @@
   }
 
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  button, select {
+  button, select, input[type="text"] {
     background: rgba(14, 28, 48, 0.95);
     color: var(--ink);
     border: 1px solid var(--stroke);
@@ -76,7 +76,8 @@
     cursor: pointer;
     font-variant-numeric: tabular-nums;
   }
-  button:hover, select:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.98); }
+  input[type="text"] { cursor: text; user-select: text; }
+  button:hover, select:hover, input[type="text"]:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.98); }
   button:active { transform: translateY(1px); }
   button.active { border-color: var(--emerald); color: var(--emerald); background: rgba(52,211,153,0.15); }
   button.amber { border-color: var(--amber); color: #fde68a; background: rgba(245,158,11,0.14); }
@@ -142,6 +143,26 @@
     border-radius: 8px;
     overflow: hidden;
   }
+  .fb-wrap.dragover {
+    border-color: var(--emerald);
+    box-shadow: inset 0 0 0 2px rgba(52, 211, 153, 0.55);
+  }
+  .drop-hint {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 15, 28, 0.78);
+    color: var(--emerald);
+    font-family: ui-monospace, monospace;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+  }
+  .fb-wrap.dragover .drop-hint { display: flex; }
+
   #fbCanvas {
     width: 100%;
     height: 100%;
@@ -179,6 +200,16 @@
   }
   .sub-title {
     font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--cyan); font-weight: 700;
+  }
+  .scope-legend {
+    display: flex; justify-content: space-between;
+    font-size: 9px; font-family: ui-monospace, monospace; color: var(--muted);
+  }
+  .dock-stack-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .stamp-row { display: grid; grid-template-columns: 1fr auto; gap: 5px; }
+  .source-status {
+    font-size: 9px; font-family: ui-monospace, monospace; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #scopeCanvas {
     width: 100%; height: 108px; display: block;
@@ -295,7 +326,8 @@
         </div>
       </div>
 
-      <div class="fb-wrap">
+      <div class="fb-wrap" id="fbWrap">
+        <div class="drop-hint">DROP IMAGE TO LOAD 96×64 FRAMEBUFFER</div>
         <canvas id="fbCanvas" width="96" height="64"></canvas>
         <canvas id="overlayCanvas" width="960" height="520"></canvas>
       </div>
@@ -313,12 +345,12 @@
     <!-- Right Inspector -->
     <aside class="inspector-card">
       <div class="subcard">
-        <div class="flex items-center justify-between">
+        <div class="card-head">
           <span class="sub-title">Dual-Trace Oscilloscope</span>
           <span class="badge" id="scopeLaneBadge">Pair 00</span>
         </div>
         <canvas id="scopeCanvas" width="340" height="108"></canvas>
-        <div class="flex justify-between text-[9px] font-mono text-slate-400">
+        <div class="scope-legend">
           <span><span style="color:#f59e0b">■</span> T_CACHE</span>
           <span><span style="color:#a78bfa">■</span> S_CACHE</span>
           <span><span style="color:#fb7185">■</span> mFlush</span>
@@ -332,6 +364,38 @@
           <div class="cell-kpi"><span class="k">VDD_RAIL</span><span class="v" id="cVdd" style="color:#34d399">3.30V</span></div>
           <div class="cell-kpi"><span class="k">FLUSHES</span><span class="v" id="cFlush" style="color:#bae6fd">0</span></div>
         </div>
+      </div>
+
+      <div class="subcard">
+        <div class="sub-title" style="color:#34d399">Framebuffer Graphics</div>
+        <input id="imgFileInput" type="file" accept="image/*" style="display:none" />
+        <div class="dock-stack-2">
+          <button id="btnLoadImg" class="cyan">⬆ Load Image</button>
+          <button id="btnClearImg">✕ Clear GFX</button>
+        </div>
+        <div class="stamp-row">
+          <input id="txtStamp" type="text" placeholder="Stamp text (e.g. TM-72)" maxlength="14" />
+          <button id="btnStampText" class="amber">Stamp</button>
+        </div>
+        <div class="slider-row">
+          <label for="selFitMode">Fit Mode</label>
+          <select id="selFitMode" style="width:100%;padding:2px 4px;font-size:9.5px;">
+            <option value="cover">Cover</option>
+            <option value="contain">Contain</option>
+            <option value="stretch">Stretch</option>
+          </select>
+          <strong id="vFit">COV</strong>
+        </div>
+        <div class="slider-row">
+          <label for="sGfxDrive">GFX Drive</label>
+          <input id="sGfxDrive" type="range" min="0" max="2" step="0.05" value="1.00" />
+          <strong id="vGfxDrive">1.00</strong>
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:10px;font-family:ui-monospace,monospace;color:#e5f1fb;cursor:pointer;">
+          <input id="togLockGfx" type="checkbox" checked style="accent-color:#34d399" />
+          Pin GFX into inputField
+        </label>
+        <div class="source-status" id="gfxStatus">SRC: Preset (bars) • Drop/Paste OK</div>
       </div>
 
       <div class="subcard">
@@ -378,7 +442,7 @@
   <section class="bottom-strip">
     <div>
       <div class="arch-flow">
-        <span class="arch-node">Test Pattern / Sensor</span>
+        <span class="arch-node">GFX / Pattern / Sensor</span>
         <span class="arch-arrow">→</span>
         <span class="arch-node warn">V_SHARD → Rinj/Dinj → Cbin (72×2)</span>
         <span class="arch-arrow">↔</span>
@@ -458,6 +522,11 @@
     droopGain: 0.55,
     diffGain: 0.38,
     lfoDrive: 1.00,
+    gfxDrive: 1.00,
+    gfxFit: "cover",            // cover | contain | stretch
+    gfxLock: true,
+    gfxLoaded: false,
+    gfxLabel: "Preset (bars)",
     t: 0,
     vddRail: 3.30,
     droopV: 0,
@@ -471,6 +540,8 @@
     probeX: 48,
     probeY: 32,
     probeLane: 0,
+    gfxRgb: new Uint8ClampedArray(FB_LEN * 3),
+    gfxLuma: new Float32Array(FB_LEN),
     inputField: new Float32Array(FB_LEN),
     chargeField: new Float32Array(FB_LEN),
     nextField: new Float32Array(FB_LEN),
@@ -489,6 +560,103 @@
     ff: new Float32Array(SCOPE_LEN),
     idx: 0
   };
+
+  // Staging canvas for resampling images & text stamps into 96x64
+  const gfxStage = document.createElement("canvas");
+  gfxStage.width = FB_W;
+  gfxStage.height = FB_H;
+  const gfxStageCtx = gfxStage.getContext("2d", { willReadFrequently: true });
+  let lastLoadedImg = null;
+
+  const fbCanvas = document.getElementById("fbCanvas");
+  const fbCtx = fbCanvas.getContext("2d");
+  const fbImg = fbCtx.createImageData(FB_W, FB_H);
+
+  function updateGfxStatus() {
+    const el = document.getElementById("gfxStatus");
+    if (sim.gfxLoaded) {
+      el.textContent = `SRC: ${sim.gfxLabel} (${sim.gfxFit})`;
+      el.style.color = "#34d399";
+    } else {
+      el.textContent = `SRC: Preset (${sim.pattern}) • Drop/Paste OK`;
+      el.style.color = "#7f99b4";
+    }
+  }
+
+  function applyStageToFramebuffer(label, seedCharge = true) {
+    const imgData = gfxStageCtx.getImageData(0, 0, FB_W, FB_H).data;
+    for (let i = 0; i < FB_LEN; i++) {
+      const r = imgData[i * 4];
+      const g = imgData[i * 4 + 1];
+      const b = imgData[i * 4 + 2];
+      const a = imgData[i * 4 + 3] / 255;
+      const luma = ((0.299 * r + 0.587 * g + 0.114 * b) / 255) * a;
+      sim.gfxRgb[i * 3] = r;
+      sim.gfxRgb[i * 3 + 1] = g;
+      sim.gfxRgb[i * 3 + 2] = b;
+      sim.gfxLuma[i] = luma;
+      sim.inputField[i] = luma;
+      if (seedCharge) {
+        sim.chargeField[i] = Math.min(1, luma * 0.92);
+        sim.phaseField[i] = luma * TWO_PI;
+      }
+    }
+    sim.gfxLoaded = true;
+    sim.gfxLabel = label;
+    updateGfxStatus();
+  }
+
+  function drawImageToStage(img, fit) {
+    gfxStageCtx.clearRect(0, 0, FB_W, FB_H);
+    gfxStageCtx.fillStyle = "#02050a";
+    gfxStageCtx.fillRect(0, 0, FB_W, FB_H);
+    const iw = img.naturalWidth || img.width || FB_W;
+    const ih = img.naturalHeight || img.height || FB_H;
+    let dw = FB_W, dh = FB_H, dx = 0, dy = 0;
+    if (fit === "cover") {
+      const scale = Math.max(FB_W / iw, FB_H / ih);
+      dw = iw * scale; dh = ih * scale;
+      dx = (FB_W - dw) * 0.5; dy = (FB_H - dh) * 0.5;
+    } else if (fit === "contain") {
+      const scale = Math.min(FB_W / iw, FB_H / ih);
+      dw = iw * scale; dh = ih * scale;
+      dx = (FB_W - dw) * 0.5; dy = (FB_H - dh) * 0.5;
+    }
+    gfxStageCtx.drawImage(img, dx, dy, dw, dh);
+  }
+
+  function loadImageFile(file, label) {
+    if (!file || !file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      lastLoadedImg = img;
+      drawImageToStage(img, sim.gfxFit);
+      applyStageToFramebuffer(label || file.name.slice(0, 18), true);
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
+
+  function stampTextToFramebuffer(text) {
+    const clean = (text || "").trim();
+    if (!clean) return;
+    if (sim.gfxLoaded && lastLoadedImg) {
+      drawImageToStage(lastLoadedImg, sim.gfxFit);
+    } else {
+      gfxStageCtx.drawImage(fbCanvas, 0, 0, FB_W, FB_H);
+    }
+    gfxStageCtx.fillStyle = "#e5f1fb";
+    gfxStageCtx.strokeStyle = "#04070d";
+    gfxStageCtx.lineWidth = 2;
+    gfxStageCtx.font = "bold 16px ui-monospace, monospace";
+    gfxStageCtx.textAlign = "center";
+    gfxStageCtx.textBaseline = "middle";
+    gfxStageCtx.strokeText(clean, FB_W * 0.5, FB_H * 0.5);
+    gfxStageCtx.fillText(clean, FB_W * 0.5, FB_H * 0.5);
+    lastLoadedImg = null;
+    applyStageToFramebuffer(`TXT:${clean.slice(0, 10)}`, true);
+  }
 
   // Optional Web Audio analog-CV / flush synth
   let audioCtx = null, audioOn = false, lastTick = 0;
@@ -511,8 +679,18 @@
   // =========================================================================
   // PATTERN GENERATOR (Test Bars, Dual Sine, Noise Burst, Checkerboard)
   // =========================================================================
-  function seedPattern(pat) {
+  function seedPattern(pat, keepCustom = false) {
     sim.pattern = pat;
+    if (keepCustom && sim.gfxLoaded) {
+      for (let i = 0; i < FB_LEN; i++) {
+        sim.inputField[i] = sim.gfxLuma[i];
+        sim.chargeField[i] = Math.min(1, sim.gfxLuma[i] * 0.92);
+      }
+      return;
+    }
+    sim.gfxLoaded = false;
+    lastLoadedImg = null;
+    updateGfxStatus();
     for (let y = 0; y < FB_H; y++) {
       for (let x = 0; x < FB_W; x++) {
         const idx = y * FB_W + x;
@@ -616,6 +794,7 @@
     const leak = 0.025;
     const railScale = sim.vddRail / PHYS.VDD_RAW;
     const normThresh = (sim.vThEff / PHYS.VDD_RAW) * 0.85;
+    const gfxGain = sim.gfxLoaded ? sim.gfxDrive : 1.0;
 
     for (let y = 0; y < FB_H; y++) {
       const yUp = (y - 1 + FB_H) % FB_H;
@@ -637,8 +816,8 @@
           sim.chargeField[y * FB_W + xLt] +
           sim.chargeField[y * FB_W + xRt]
         );
-        const inp = sim.inputField[idx];
-        let next = c * (1 - leak) + (avgN - c) * diff + (inp * 0.045 + driveBoost * 0.05) * railScale;
+        const inp = sim.gfxLoaded && sim.gfxLock ? sim.gfxLuma[idx] : sim.inputField[idx];
+        let next = c * (1 - leak) + (avgN - c) * diff + (inp * 0.045 * gfxGain + driveBoost * 0.05) * railScale;
 
         // Thresholded Ufl spike flush
         if (next >= normThresh) {
@@ -684,10 +863,6 @@
   // =========================================================================
   // FRAMEBUFFER & OVERLAY RENDERERS
   // =========================================================================
-  const fbCanvas = document.getElementById("fbCanvas");
-  const fbCtx = fbCanvas.getContext("2d");
-  const fbImg = fbCtx.createImageData(FB_W, FB_H);
-
   const ovCanvas = document.getElementById("overlayCanvas");
   const ovCtx = ovCanvas.getContext("2d");
   const scopeCanvas = document.getElementById("scopeCanvas");
@@ -734,15 +909,22 @@
           b = Math.min(255, 70 + (1 - w1) * 185);
         }
 
+        if (sim.gfxLoaded) {
+          const mix = Math.min(0.88, 0.42 + 0.24 * sim.gfxDrive);
+          r = r * (1 - mix) + sim.gfxRgb[idx * 3] * mix + sp * 55;
+          g = g * (1 - mix) + sim.gfxRgb[idx * 3 + 1] * mix + sp * 40;
+          b = b * (1 - mix) + sim.gfxRgb[idx * 3 + 2] * mix + sp * 50;
+        }
+
         // Rail sag tint
         if (sim.togTear && droopSag > 0.1) {
           r = Math.min(255, r + droopSag * 55);
           g *= Math.max(0.55, 1 - droopSag * 0.35);
         }
 
-        data[dst] = r | 0;
-        data[dst + 1] = g | 0;
-        data[dst + 2] = b | 0;
+        data[dst] = Math.min(255, r) | 0;
+        data[dst + 1] = Math.min(255, g) | 0;
+        data[dst + 2] = Math.min(255, b) | 0;
         data[dst + 3] = 255;
       }
     }
@@ -830,6 +1012,71 @@
   }
 
   // =========================================================================
+  // GRAPHICS LOADER BINDINGS (File input, Drag & Drop, Paste, Text Stamp)
+  // =========================================================================
+  const imgFileInput = document.getElementById("imgFileInput");
+  const fbWrap = document.getElementById("fbWrap");
+
+  document.getElementById("btnLoadImg").addEventListener("click", () => imgFileInput.click());
+  imgFileInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) loadImageFile(file, file.name.slice(0, 18));
+    e.target.value = "";
+  });
+
+  document.getElementById("btnClearImg").addEventListener("click", () => {
+    seedPattern(sim.pattern, false);
+  });
+
+  document.getElementById("btnStampText").addEventListener("click", () => {
+    const inp = document.getElementById("txtStamp");
+    stampTextToFramebuffer(inp.value);
+  });
+  document.getElementById("txtStamp").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") stampTextToFramebuffer(e.target.value);
+  });
+
+  const fitShort = { cover: "COV", contain: "FIT", stretch: "STR" };
+  document.getElementById("selFitMode").addEventListener("change", (e) => {
+    sim.gfxFit = e.target.value;
+    document.getElementById("vFit").textContent = fitShort[sim.gfxFit] || "COV";
+    if (sim.gfxLoaded && lastLoadedImg) {
+      drawImageToStage(lastLoadedImg, sim.gfxFit);
+      applyStageToFramebuffer(sim.gfxLabel, true);
+    }
+  });
+  document.getElementById("togLockGfx").addEventListener("change", (e) => {
+    sim.gfxLock = e.target.checked;
+  });
+
+  fbWrap.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    fbWrap.classList.add("dragover");
+  });
+  fbWrap.addEventListener("dragleave", () => fbWrap.classList.remove("dragover"));
+  fbWrap.addEventListener("drop", (e) => {
+    e.preventDefault();
+    fbWrap.classList.remove("dragover");
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) loadImageFile(file, file.name.slice(0, 18));
+  });
+
+  window.addEventListener("paste", (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          loadImageFile(file, "Clipboard");
+          e.preventDefault();
+          break;
+        }
+      }
+    }
+  });
+
+  // =========================================================================
   // INTERACTIONS (Brush Paint, Injectors, Sliders, Audio)
   // =========================================================================
   let painting = false;
@@ -880,7 +1127,7 @@
 
   document.querySelectorAll(".pat-btn").forEach(btn => {
     btn.addEventListener("click", () => {
-      seedPattern(btn.dataset.pat);
+      seedPattern(btn.dataset.pat, false);
       document.querySelectorAll(".pat-btn").forEach(b => b.classList.toggle("active", b === btn));
     });
   });
@@ -907,7 +1154,7 @@
   document.getElementById("btnReset").addEventListener("click", () => {
     sim.male = makeBank(0, 0); sim.female = makeBank(Math.PI / 6, 0.00035);
     sim.totalFlushes = 0; sim.droopV = 0; sim.vddRail = PHYS.VDD_RAW;
-    sim.spikeField.fill(0); seedPattern(sim.pattern);
+    sim.spikeField.fill(0); seedPattern(sim.pattern, true);
   });
 
   document.getElementById("btnAudio").addEventListener("click", () => {
@@ -925,6 +1172,7 @@
     const el = document.getElementById(id), vEl = document.getElementById(valId);
     el.addEventListener("input", () => { sim[key] = Number(el.value); vEl.textContent = fmt(sim[key]); });
   };
+  bindSlider("sGfxDrive", "vGfxDrive", "gfxDrive", v => v.toFixed(2));
   bindSlider("sMate", "vMate", "mateGain", v => v.toFixed(2));
   bindSlider("sDroop", "vDroop", "droopGain", v => v.toFixed(2));
   bindSlider("sDiff", "vDiff", "diffGain", v => v.toFixed(2));
