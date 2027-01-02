@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>TM-ND-144 Hybrid Drone Reflex Simulator</title>
+<style>
+  :root {
+    --bg: #04070d;
+    --panel: rgba(8, 15, 28, 0.94);
+    --panel-2: rgba(12, 22, 38, 0.96);
+    --stroke: rgba(125, 211, 252, 0.22);
+    --stroke-strong: rgba(56, 189, 248, 0.45);
+    --ink: #e5f1fb;
+    --muted: #7f99b4;
+    --cyan: #38bdf8;
+    --ice: #bae6fd;
+    --amber: #f59e0b;
+    --rose: #fb7185;
+    --emerald: #34d399;
+    --violet: #a78bfa;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; min-height: 100vh;
+    background: radial-gradient(circle at 50% 14%, #0d1d35 0%, #04070d 78%);
+    color: var(--ink);
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 10px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 8px 12px;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.5);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .dot {
+    width: 11px; height: 11px; border-radius: 3px;
+    background: linear-gradient(135deg, var(--cyan), var(--amber), var(--emerald));
+    box-shadow: 0 0 12px rgba(56,189,248,0.85);
+  }
+  .brand h1 {
+    margin: 0; font-size: 13px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--ice);
+  }
+  .brand .sub {
+    font-size: 10px; color: var(--muted); font-family: ui-monospace, monospace;
+  }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  button, select {
+    background: rgba(14, 28, 48, 0.95);
+    color: var(--ink);
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+  }
+  button:hover, select:hover { border-color: var(--cyan); background: rgba(24, 48, 80, 0.98); }
+  button:active { transform: translateY(1px); }
+  button.active { border-color: var(--emerald); color: var(--emerald); background: rgba(52,211,153,0.15); }
+  button.amber { border-color: var(--amber); color: #fde68a; background: rgba(245,158,11,0.14); }
+  button.cyan { border-color: var(--cyan); color: var(--ice); background: rgba(56,189,248,0.16); }
+  button.rose { border-color: var(--rose); color: #fecdd3; background: rgba(251,113,133,0.14); }
+
+  .top-slider {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(14, 28, 48, 0.9);
+    border: 1px solid var(--stroke);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 10px; font-family: ui-monospace, monospace; color: var(--muted);
+  }
+  .top-slider input[type="range"] { width: 72px; accent-color: var(--cyan); cursor: pointer; }
+  .top-slider strong { color: var(--ice); min-width: 28px; text-align: right; }
+
+  /* Telemetry Strip */
+  .telemetry-row {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .kpi .k { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .kpi .v { font-size: 14px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--ice); }
+  .kpi .hint { font-size: 9px; color: var(--muted); font-family: ui-monospace, monospace; }
+
+  /* Split Workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 330px;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .arena-card, .inspector-card {
+    background: var(--panel);
+    border: 1px solid var(--stroke);
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.52);
+  }
+
+  .card-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--cyan);
+  }
+  .tool-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .badge {
+    font-size: 10px; font-family: ui-monospace, monospace;
+    padding: 2px 7px; border-radius: 5px;
+    background: rgba(14,28,48,0.92); border: 1px solid rgba(125,211,252,0.22); color: var(--ice);
+  }
+  .badge.sleep { border-color: rgba(52,211,153,0.45); color: var(--emerald); background: rgba(52,211,153,0.12); }
+  .badge.waking { border-color: rgba(245,158,11,0.55); color: #fde68a; background: rgba(245,158,11,0.16); }
+  .badge.active-gpu { border-color: rgba(251,113,133,0.55); color: #fecdd3; background: rgba(251,113,133,0.16); }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    min-height: 490px;
+    background: #02050a;
+    border: 1px solid rgba(56,189,248,0.28);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  #arenaCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .arena-footer {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 10px; font-family: ui-monospace, monospace; color: var(--muted);
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .sw { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+  /* Right Inspector */
+  .subcard {
+    background: var(--panel-2);
+    border: 1px solid rgba(125,211,252,0.16);
+    border-radius: 8px;
+    padding: 8px 9px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .sub-title {
+    font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.11em; color: var(--cyan); font-weight: 700;
+  }
+  #scopeCanvas {
+    width: 100%; height: 112px; display: block;
+    background: #03060c; border: 1px solid rgba(56,189,248,0.22); border-radius: 6px;
+  }
+  .scope-legend {
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px;
+    font-size: 9px; font-family: ui-monospace, monospace; color: var(--muted);
+  }
+  #nnCanvas {
+    width: 100%; height: 118px; display: block;
+    background: #03060c; border: 1px solid rgba(167,139,250,0.28); border-radius: 6px;
+  }
+  .ai-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ai-kpi {
+    background: #040a14; border: 1px solid rgba(167,139,250,0.18); border-radius: 6px;
+    padding: 4px 6px; display: flex; flex-direction: column; gap: 1px;
+  }
+  .ai-kpi .k { font-size: 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .ai-kpi .v { font-size: 11px; font-weight: 700; font-family: ui-monospace, monospace; color: var(--ice); }
+  button.violet { border-color: var(--violet); color: #ddd6fe; background: rgba(167,139,250,0.16); }
+  button.violet.active { border-color: var(--emerald); color: var(--emerald); background: rgba(52,211,153,0.16); }
+
+  /* ELI5 Live Callout */
+  .eli5-box {
+    background: linear-gradient(135deg, rgba(12, 26, 46, 0.96), rgba(8, 18, 32, 0.96));
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-left: 3px solid var(--emerald);
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 11px;
+    line-height: 1.38;
+    color: var(--ice);
+    min-height: 52px;
+    transition: border-color 0.2s ease;
+  }
+  .eli5-box.warn { border-left-color: var(--amber); }
+  .eli5-box.alert { border-left-color: var(--rose); }
+  .eli5-tag {
+    display: inline-block; font-size: 8.5px; font-family: ui-monospace, monospace;
+    text-transform: uppercase; letter-spacing: 0.08em; color: var(--emerald);
+    margin-bottom: 2px; font-weight: 700;
+  }
+  .eli5-box.warn .eli5-tag { color: var(--amber); }
+  .eli5-box.alert .eli5-tag { color: var(--rose); }
+
+  /* Handoff Log */
+  .log-list {
+    font-family: ui-monospace, monospace;
+    font-size: 9.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: 102px;
+    overflow: hidden;
+  }
+  .log-row {
+    background: #040a14;
+    border: 1px solid rgba(125,211,252,0.12);
+    border-radius: 5px;
+    padding: 3px 6px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .log-row .tag { font-weight: 700; }
+  .log-row.sleep .tag { color: var(--emerald); }
+  .log-row.wake .tag { color: var(--amber); }
+  .log-row.spike .tag { color: var(--rose); }
+  .log-row.plan .tag { color: var(--violet); }
+  .log-row .msg { overflow: hidden; text-overflow: ellipsis; color: var(--ink); flex: 1; }
+
+  /* Sliders */
+  .slider-row {
+    display: grid; grid-template-columns: 78px 1fr 44px; gap: 6px; align-items: center;
+    font-size: 10px; font-family: ui-monospace, monospace; color: var(--muted);
+  }
+  .slider-row strong { color: var(--ice); text-align: right; }
+  .slider-row input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+  /* Responsive */
+  @media (max-width: 1024px) {
+    .telemetry-row { grid-template-columns: repeat(3, 1fr); }
+    .workspace { grid-template-columns: 1fr; }
+    .canvas-wrap { min-height: 380px; }
+  }
+  @media (max-width: 600px) {
+    .telemetry-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="dot"></div>
+      <div>
+        <h1>TM-ND-144 Hybrid Drone Reflex Simulator</h1>
+        <div class="sub">72-Lane Analog LIF Sensor Fan (Eyes &amp; Reflexes) + Digital GPU Planner (Conscious Brain)</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <select id="modeSelect" title="Architecture Mode">
+        <option value="hybrid">Hybrid (TM-ND-144 + Digital GPU)</option>
+        <option value="analog">Analog-Only Reflex (TM-ND-144)</option>
+        <option value="digital">Digital-Only (60Hz Frame GPU)</option>
+      </select>
+      <select id="pilotSelect" title="Flight Control Policy">
+        <option value="ai">AI Pilot (Neural Net)</option>
+        <option value="heuristic">Reflex Heuristic</option>
+      </select>
+      <div class="top-slider" title="Obstacle field density">
+        <span>Density</span>
+        <input id="sDensity" type="range" min="0.2" max="1.6" step="0.1" value="0.9" />
+        <strong id="vDensity">0.9x</strong>
+      </div>
+      <button id="btnEvolve" class="violet">🧬 Train / Evolve AI</button>
+      <button id="btnWave" class="amber">⚡ Spawn Wave</button>
+      <button id="btnPause" class="active">❚❚ Pause</button>
+      <button id="btnReset">↻ Reset</button>
+    </div>
+  </header>
+
+  <!-- Telemetry KPIs -->
+  <section class="telemetry-row">
+    <div class="kpi">
+      <span class="k">Power Draw</span>
+      <span class="v" id="kPower" style="color:#34d399">4.2 mW</span>
+      <span class="hint" id="kPowerHint">Avg: 0.01 W</span>
+    </div>
+    <div class="kpi">
+      <span class="k">Reflex Latency</span>
+      <span class="v" id="kLatency" style="color:#38bdf8">14 µs</span>
+      <span class="hint" id="kLatHint">Ufl comparator</span>
+    </div>
+    <div class="kpi">
+      <span class="k">VDD_RAIL</span>
+      <span class="v" id="kVdd" style="color:#f59e0b">3.30 V</span>
+      <span class="hint" id="kVthHint">VTH_EFF: 2.35V</span>
+    </div>
+    <div class="kpi">
+      <span class="k">Digital GPU</span>
+      <span class="v" id="kGpu" style="color:#34d399">SLEEP</span>
+      <span class="hint" id="kGpuHint">0% idle wake</span>
+    </div>
+    <div class="kpi">
+      <span class="k">Dodged</span>
+      <span class="v" id="kDodged" style="color:#bae6fd">0</span>
+      <span class="hint" id="kDistHint">0 m flown</span>
+    </div>
+    <div class="kpi">
+      <span class="k">Collisions</span>
+      <span class="v" id="kHits" style="color:#fb7185">0</span>
+      <span class="hint" id="kShieldHint">Hull: 100%</span>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left/Center: 2D Top-Down Drone Flight Arena -->
+    <section class="arena-card">
+      <div class="card-head">
+        <span class="card-title">Flight Arena — 72-Lane Forward Radial LIF Sensor Fan</span>
+        <div class="tool-bar">
+          <button class="tool-btn cyan active" data-tool="obstacle">＋ Place Obstacle</button>
+          <button class="tool-btn amber" data-tool="wind">〜 Wind Nudge</button>
+          <span class="badge sleep" id="arenaGpuBadge">GPU: SLEEP</span>
+        </div>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="arenaCanvas"></canvas>
+      </div>
+
+      <div class="arena-footer">
+        <div class="legend">
+          <span><i class="sw" style="background:#1e3a5f"></i>Quiet Lane</span>
+          <span><i class="sw" style="background:#f59e0b"></i>Charging (T/S)</span>
+          <span><i class="sw" style="background:#fb7185"></i>Ufl Flush Spike</span>
+          <span><i class="sw" style="background:#38bdf8"></i>Steer Vector</span>
+          <span><i class="sw" style="background:#a78bfa"></i>GPU Safe Corridor</span>
+        </div>
+        <span>Click/drag canvas to place obstacles or nudge drone</span>
+      </div>
+    </section>
+
+    <!-- Right Inspector Panel -->
+    <aside class="inspector-card">
+      <div class="subcard">
+        <div class="card-head">
+          <span class="sub-title" style="color:#a78bfa">AI Pilot Policy (11 → 8 → 2)</span>
+          <span class="badge" id="aiConfBadge">CONF: 0%</span>
+        </div>
+        <canvas id="nnCanvas" width="310" height="118"></canvas>
+        <div class="ai-grid">
+          <div class="ai-kpi"><span class="k">Generation</span><span class="v" id="aiGen" style="color:#a78bfa">GEN 1</span></div>
+          <div class="ai-kpi"><span class="k">Best / Live</span><span class="v" id="aiBest" style="color:#34d399">0s / 0s</span></div>
+          <div class="ai-kpi"><span class="k">Fitness</span><span class="v" id="aiFit" style="color:#38bdf8">0.0</span></div>
+          <div class="ai-kpi"><span class="k">AI Status</span><span class="v" id="aiStatus" style="color:#fde68a">ACTIVE</span></div>
+        </div>
+      </div>
+
+      <div class="subcard">
+        <div class="card-head">
+          <span class="sub-title">72-Lane LIF Profile (Oscilloscope)</span>
+          <span class="badge" id="spikeCountBadge">0 spikes</span>
+        </div>
+        <canvas id="scopeCanvas" width="310" height="112"></canvas>
+        <div class="scope-legend">
+          <span><span style="color:#f59e0b">■</span> T_CACHE</span>
+          <span><span style="color:#a78bfa">■</span> S_CACHE</span>
+          <span><span style="color:#fb7185">■</span> Ufl Spike</span>
+          <span><span style="color:#34d399">---</span> VTH_EFF</span>
+        </div>
+      </div>
+
+      <div class="eli5-box" id="eli5Box">
+        <div class="eli5-tag" id="eli5Tag">Cruising • Hybrid</div>
+        <div id="eli5Text">Cruising on ~4 mW. Empty sky keeps the analog lanes quiet and the big Digital GPU fast asleep.</div>
+      </div>
+
+      <div class="subcard">
+        <div class="card-head">
+          <span class="sub-title">Hybrid Handoff Log</span>
+          <span class="badge" id="wakeRatioBadge">ROI: 0%</span>
+        </div>
+        <div class="log-list" id="logList"></div>
+      </div>
+
+      <div class="subcard">
+        <div class="sub-title">Analog Coupling &amp; Flight Tuning</div>
+        <div class="slider-row">
+          <label for="sMate">Mate Gain</label>
+          <input id="sMate" type="range" min="0" max="1.2" step="0.05" value="0.65" />
+          <strong id="vMate">0.65</strong>
+        </div>
+        <div class="slider-row">
+          <label for="sDroop">Rail Droop</label>
+          <input id="sDroop" type="range" min="0" max="1.5" step="0.05" value="0.60" />
+          <strong id="vDroop">0.60</strong>
+        </div>
+        <div class="slider-row">
+          <label for="sDiff">R_diff</label>
+          <input id="sDiff" type="range" min="0" max="1" step="0.05" value="0.35" />
+          <strong id="vDiff">0.35</strong>
+        </div>
+        <div class="slider-row">
+          <label for="sSpeed">Speed</label>
+          <input id="sSpeed" type="range" min="110" max="360" step="10" value="210" />
+          <strong id="vSpeed">210</strong>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(() => {
+  // Constants matching the TM-ND-144 analog architecture
+  const N = 72;
+  const FOV = Math.PI * 0.92; // Forward radial fan (~166 degrees)
+  const MAX_RANGE = 250;
+  const VDD_RAW = 3.30;
+  const VTH_BASE = 2.35;
+
+  const arenaCanvas = document.getElementById("arenaCanvas");
+  const arenaCtx = arenaCanvas.getContext("2d");
+  const canvasWrap = document.getElementById("canvasWrap");
+  const scopeCanvas = document.getElementById("scopeCanvas");
+  const scopeCtx = scopeCanvas.getContext("2d");
+  const nnCanvas = document.getElementById("nnCanvas");
+  const nnCtx = nnCanvas.getContext("2d");
+
+  let viewW = 880;
+  let viewH = 520;
+
+  // Responsive canvas sizing
+  function resizeCanvas() {
+    const rect = canvasWrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = Math.max(320, Math.floor(rect.width));
+    viewH = Math.max(320, Math.floor(rect.height));
+    arenaCanvas.width = Math.floor(viewW * dpr);
+    arenaCanvas.height = Math.floor(viewH * dpr);
+    arenaCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Keep drone within bounds on resize
+    drone.x = Math.max(40, Math.min(viewW - 40, drone.x));
+    drone.y = viewH * 0.78;
+  }
+
+  // Simulation state
+  const state = {
+    mode: "hybrid", // hybrid | analog | digital
+    pilotMode: "ai", // ai | heuristic
+    tool: "obstacle", // obstacle | wind
+    running: true,
+    density: 0.9,
+    mateGain: 0.65,
+    droopGain: 0.60,
+    diffGain: 0.35,
+    speed: 210,
+    t: 0,
+    distFlown: 0,
+    dodged: 0,
+    hits: 0,
+    hull: 100,
+    vddRail: VDD_RAW,
+    droopV: 0,
+    vThEff: VTH_BASE,
+    gpuState: "SLEEP", // SLEEP | WAKING | ACTIVE
+    gpuWakeTimer: 0,
+    gpuActiveRatio: 0,
+    powerMw: 4.2,
+    avgPowerW: 0.004,
+    latencyDisplay: "14 µs",
+    activeSpikes: 0,
+    activeRoi: null,
+    safeCorridorAngle: 0,
+    lastHitFlash: 0,
+    windVec: { x: 0, y: 0, timer: 0 },
+    waveCooldown: 0,
+    spawnTimer: 0,
+    logs: [],
+    lastWakeLogTime: -10,
+    lastSleepLogTime: -10,
+    lastDigitalFrameTime: 0,
+    digitalSteerQueue: 0,
+    digitalBuffer: []
+  };
+
+  // Compact Neural Network AI Pilot (11 inputs -> 8 hidden tanh -> 2 outputs: steer, thrust)
+  const NN_IN = 11;
+  const NN_HID = 8;
+  const NN_OUT = 2;
+
+  function makeGenome(seedWeights) {
+    if (seedWeights) return { w1: seedWeights.w1.slice(), b1: seedWeights.b1.slice(), w2: seedWeights.w2.slice(), b2: seedWeights.b2.slice() };
+    const w1 = new Float32Array(NN_IN * NN_HID);
+    const b1 = new Float32Array(NN_HID);
+    const w2 = new Float32Array(NN_HID * NN_OUT);
+    const b2 = new Float32Array(NN_OUT);
+    for (let i = 0; i < w1.length; i++) w1[i] = (Math.random() * 2 - 1) * 0.45;
+    for (let i = 0; i < w2.length; i++) w2[i] = (Math.random() * 2 - 1) * 0.5;
+    // Slight smart prior: left sectors push right, right sectors push left
+    for (let h = 0; h < NN_HID; h++) {
+      for (let s = 0; s < 4; s++) w1[s * NN_HID + h] += 0.35 * (h % 2 === 0 ? 1 : -1);
+      for (let s = 5; s < 9; s++) w1[s * NN_HID + h] -= 0.35 * (h % 2 === 0 ? 1 : -1);
+      w2[h * NN_OUT] = h % 2 === 0 ? 0.55 : -0.55;
+      w2[h * NN_OUT + 1] = -0.25;
+    }
+    return { w1, b1, w2, b2 };
+  }
+
+  function mutateGenome(g, rate = 0.25) {
+    const out = makeGenome(g);
+    for (let i = 0; i < out.w1.length; i++) if (Math.random() < 0.45) out.w1[i] += (Math.random() * 2 - 1) * rate;
+    for (let i = 0; i < out.b1.length; i++) if (Math.random() < 0.45) out.b1[i] += (Math.random() * 2 - 1) * rate * 0.5;
+    for (let i = 0; i < out.w2.length; i++) if (Math.random() < 0.45) out.w2[i] += (Math.random() * 2 - 1) * rate;
+    for (let i = 0; i < out.b2.length; i++) if (Math.random() < 0.45) out.b2[i] += (Math.random() * 2 - 1) * rate * 0.5;
+    return out;
+  }
+
+  const ai = {
+    gen: 1,
+    evolving: false,
+    evolveTimer: 0,
+    survivalSec: 0,
+    bestSec: 0,
+    fitness: 0,
+    bestFitness: -999,
+    confidence: 0.72,
+    overrideActive: false,
+    targetX: 440,
+    genome: makeGenome(),
+    bestGenome: null,
+    inputs: new Float32Array(NN_IN),
+    hidden: new Float32Array(NN_HID),
+    outputs: new Float32Array(NN_OUT)
+  };
+  ai.bestGenome = makeGenome(ai.genome);
+
+  function forwardAI(inputs, g) {
+    for (let h = 0; h < NN_HID; h++) {
+      let sum = g.b1[h];
+      for (let i = 0; i < NN_IN; i++) sum += inputs[i] * g.w1[i * NN_HID + h];
+      ai.hidden[h] = Math.tanh(sum);
+    }
+    for (let o = 0; o < NN_OUT; o++) {
+      let sum = g.b2[o];
+      for (let h = 0; h < NN_HID; h++) sum += ai.hidden[h] * g.w2[h * NN_OUT + o];
+      ai.outputs[o] = Math.tanh(sum);
+    }
+    return ai.outputs;
+  }
+
+  function triggerNextGeneration(reason) {
+    if (ai.fitness >= ai.bestFitness) {
+      ai.bestFitness = ai.fitness;
+      ai.bestGenome = makeGenome(ai.genome);
+    }
+    if (ai.survivalSec > ai.bestSec) ai.bestSec = ai.survivalSec;
+    ai.gen++;
+    ai.genome = mutateGenome(ai.bestGenome, Math.max(0.08, 0.28 / Math.sqrt(ai.gen)));
+    ai.survivalSec = 0;
+    ai.fitness = 0;
+    addLog("plan", `GEN ${ai.gen}`, `${reason} • mutated best policy`);
+  }
+
+  const drone = {
+    x: 440,
+    y: 410,
+    vx: 0,
+    angle: 0, // 0 = straight up (-Y)
+    radius: 14,
+    trail: []
+  };
+
+  // 72-lane coupled analog arrays (TM-72 T_CACHE and ND-72 S_CACHE)
+  const lanes = Array.from({ length: N }, (_, i) => {
+    const frac = i / (N - 1);
+    const relAngle = (frac - 0.5) * FOV; // -FOV/2 (left) to +FOV/2 (right)
+    return {
+      idx: i,
+      relAngle,
+      tCache: 0,
+      sCache: 0,
+      dist: MAX_RANGE,
+      opticalFlow: 0,
+      flushing: false,
+      flash: 0,
+      hitX: 0,
+      hitY: 0,
+      hitObj: null
+    };
+  });
+
+  // Obstacle entities: circles (trees/pillars), moving branches, walls
+  let obstacles = [];
+  let pingPulses = [];
+  let nextObsId = 1;
+
+  function addLog(kind, tag, msg) {
+    state.logs.unshift({ kind, tag, msg, t: state.t });
+    if (state.logs.length > 6) state.logs.pop();
+    renderLogs();
+  }
+
+  function renderLogs() {
+    const list = document.getElementById("logList");
+    list.innerHTML = state.logs
+      .map(
+        (l) =>
+          `<div class="log-row ${l.kind}"><span class="tag">${l.tag}</span><span class="msg">${l.msg}</span></div>`
+      )
+      .join("");
+  }
+
+  function spawnObstacle(customX, customY, kindOverride) {
+    const roll = Math.random();
+    const kind = kindOverride || (roll < 0.45 ? "pillar" : roll < 0.78 ? "branch" : "wall");
+    const y = customY !== undefined ? customY : -45 - Math.random() * 60;
+
+    if (kind === "pillar") {
+      const r = 16 + Math.random() * 18;
+      obstacles.push({
+        id: nextObsId++,
+        kind: "pillar",
+        x: customX !== undefined ? customX : 40 + Math.random() * Math.max(100, viewW - 80),
+        y,
+        r,
+        vx: 0,
+        passed: false,
+        hit: false,
+        inRoi: false
+      });
+    } else if (kind === "branch") {
+      const w = 52 + Math.random() * 44;
+      const h = 14 + Math.random() * 8;
+      obstacles.push({
+        id: nextObsId++,
+        kind: "branch",
+        x: customX !== undefined ? customX : 70 + Math.random() * Math.max(120, viewW - 140),
+        y,
+        w,
+        h,
+        r: Math.max(w, h) * 0.5,
+        vx: (Math.random() < 0.5 ? -1 : 1) * (45 + Math.random() * 55),
+        passed: false,
+        hit: false,
+        inRoi: false
+      });
+    } else {
+      const w = 100 + Math.random() * 80;
+      const h = 20;
+      obstacles.push({
+        id: nextObsId++,
+        kind: "wall",
+        x: customX !== undefined ? customX : 80 + Math.random() * Math.max(120, viewW - 160),
+        y,
+        w,
+        h,
+        r: w * 0.5,
+        vx: 0,
+        passed: false,
+        hit: false,
+        inRoi: false
+      });
+    }
+  }
+
+  function spawnObstacleWave() {
+    const gapX = 110 + Math.random() * Math.max(120, viewW - 220);
+    const gapW = 105;
+    // Left wall segment
+    if (gapX - gapW * 0.5 > 40) {
+      const lw = gapX - gapW * 0.5;
+      obstacles.push({
+        id: nextObsId++,
+        kind: "wall",
+        x: lw * 0.5,
+        y: -30,
+        w: lw,
+        h: 22,
+        r: lw * 0.5,
+        vx: 0,
+        passed: false,
+        hit: false,
+        inRoi: false
+      });
+    }
+    // Right wall segment
+    const rightStart = gapX + gapW * 0.5;
+    if (viewW - rightStart > 40) {
+      const rw = viewW - rightStart;
+      obstacles.push({
+        id: nextObsId++,
+        kind: "wall",
+        x: rightStart + rw * 0.5,
+        y: -30,
+        w: rw,
+        h: 22,
+        r: rw * 0.5,
+        vx: 0,
+        passed: false,
+        hit: false,
+        inRoi: false
+      });
+    }
+    // Moving branch just above the gap
+    obstacles.push({
+      id: nextObsId++,
+      kind: "branch",
+      x: gapX + (Math.random() < 0.5 ? -35 : 35),
+      y: -115,
+      w: 58,
+      h: 15,
+      r: 29,
+      vx: (Math.random() < 0.5 ? -1 : 1) * 65,
+      passed: false,
+      hit: false,
+      inRoi: false
+    });
+    addLog("wake", "WAVE", "Dense gate + moving branch approaching");
+  }
+
+  function resetSim() {
+    obstacles = [];
+    pingPulses = [];
+    drone.x = viewW * 0.5;
+    drone.y = viewH * 0.78;
+    drone.vx = 0;
+    drone.angle = 0;
+    drone.trail = [];
+    state.t = 0;
+    state.distFlown = 0;
+    state.dodged = 0;
+    state.hits = 0;
+    state.hull = 100;
+    state.vddRail = VDD_RAW;
+    state.droopV = 0;
+    state.vThEff = VTH_BASE;
+    state.gpuState = "SLEEP";
+    state.gpuWakeTimer = 0;
+    state.activeRoi = null;
+    state.lastHitFlash = 0;
+    state.logs = [];
+    lanes.forEach((l) => {
+      l.tCache = 0;
+      l.sCache = 0;
+      l.flushing = false;
+      l.flash = 0;
+      l.dist = MAX_RANGE;
+    });
+    addLog("sleep", "INIT", "TM-ND-144 online • Digital GPU sleeping");
+    // Seed a couple initial obstacles in the distance
+    spawnObstacle(viewW * 0.34, 140, "pillar");
+    spawnObstacle(viewW * 0.66, 70, "branch");
+  }
+
+  // Exact ray-vs-obstacle distance for a single angular lane
+  function castRay(ox, oy, dx, dy, maxDist) {
+    let bestDist = maxDist;
+    let bestObj = null;
+
+    for (let i = 0; i < obstacles.length; i++) {
+      const o = obstacles[i];
+      if (o.kind === "pillar") {
+        const fx = ox - o.x;
+        const fy = oy - o.y;
+        const b = 2 * (fx * dx + fy * dy);
+        const c = fx * fx + fy * fy - o.r * o.r;
+        let disc = b * b - 4 * c;
+        if (disc >= 0) {
+          disc = Math.sqrt(disc);
+          const t1 = (-b - disc) * 0.5;
+          if (t1 > 0 && t1 < bestDist) {
+            bestDist = t1;
+            bestObj = o;
+          }
+        }
+      } else {
+        // Axis-aligned rectangle
+        const minX = o.x - o.w * 0.5;
+        const maxX = o.x + o.w * 0.5;
+        const minY = o.y - o.h * 0.5;
+        const maxY = o.y + o.h * 0.5;
+        const invX = dx !== 0 ? 1 / dx : 1e9;
+        const invY = dy !== 0 ? 1 / dy : 1e9;
+        const t1 = (minX - ox) * invX;
+        const t2 = (maxX - ox) * invX;
+        const t3 = (minY - oy) * invY;
+        const t4 = (maxY - oy) * invY;
+        const tmin = Math.max(Math.min(t1, t2), Math.min(t3, t4));
+        const tmax = Math.min(Math.max(t1, t2), Math.max(t3, t4));
+        if (tmax >= 0 && tmin <= tmax && tmin > 0 && tmin < bestDist) {
+          bestDist = tmin;
+          bestObj = o;
+        }
+      }
+    }
+    return { dist: bestDist, obj: bestObj };
+  }
+
+  // Circle vs obstacle collision test
+  function checkCollision(o) {
+    if (o.kind === "pillar") {
+      const dx = drone.x - o.x;
+      const dy = drone.y - o.y;
+      return dx * dx + dy * dy < (drone.radius + o.r) * (drone.radius + o.r);
+    } else {
+      const cx = Math.max(o.x - o.w * 0.5, Math.min(drone.x, o.x + o.w * 0.5));
+      const cy = Math.max(o.y - o.h * 0.5, Math.min(drone.y, o.y + o.h * 0.5));
+      const dx = drone.x - cx;
+      const dy = drone.y - cy;
+      return dx * dx + dy * dy < drone.radius * drone.radius;
+    }
+  }
+
+  // Core step: physics + 72-lane LIF + mode-dependent steering
+  function step(dt) {
+    state.t += dt;
+    state.distFlown += state.speed * dt * 0.04;
+    if (state.lastHitFlash > 0) state.lastHitFlash = Math.max(0, state.lastHitFlash - dt * 2.5);
+
+    // Spawn obstacles based on density slider
+    state.spawnTimer += dt * state.density;
+    if (state.spawnTimer > 1.15) {
+      state.spawnTimer = 0;
+      spawnObstacle();
+    }
+
+    // Move obstacles downward (drone flying up)
+    obstacles.forEach((o) => {
+      o.y += state.speed * dt;
+      o.inRoi = false;
+      if (o.kind === "branch") {
+        o.x += o.vx * dt;
+        if (o.x - o.w * 0.5 < 16 || o.x + o.w * 0.5 > viewW - 16) o.vx *= -1;
+      }
+    });
+
+    // Update wind nudge
+    if (state.windVec.timer > 0) {
+      state.windVec.timer = Math.max(0, state.windVec.timer - dt);
+      drone.vx += state.windVec.x * dt * 4.5;
+    }
+
+    // Cast 72-lane radial fan ahead of the drone
+    let spikeCount = 0;
+    let leftForce = 0;
+    let rightForce = 0;
+    let closestDist = MAX_RANGE;
+    let minHitX = Infinity, minHitY = Infinity, maxHitX = -Infinity, maxHitY = -Infinity;
+
+    // Temporary copy for R_diff spatial diffusion
+    const prevT = new Float32Array(N);
+    const prevS = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      prevT[i] = lanes[i].tCache;
+      prevS[i] = lanes[i].sCache;
+    }
+
+    // Compute dynamic rail recovery & threshold
+    state.droopV += (0 - state.droopV) * Math.min(1, dt * 3.8);
+    state.vThEff = VTH_BASE + state.droopV * (0.65 * state.droopGain);
+    state.vddRail = Math.max(2.45, Math.min(VDD_RAW, VDD_RAW - state.droopV * (0.55 * state.droopGain)));
+
+    for (let i = 0; i < N; i++) {
+      const l = lanes[i];
+      const worldAngle = drone.angle + l.relAngle;
+      const dx = Math.sin(worldAngle);
+      const dy = -Math.cos(worldAngle);
+
+      const res = castRay(drone.x, drone.y, dx, dy, MAX_RANGE);
+      const prevDist = l.dist;
+      l.dist = res.dist;
+      l.hitObj = res.obj;
+      l.hitX = drone.x + dx * res.dist;
+      l.hitY = drone.y + dy * res.dist;
+
+      if (res.dist < closestDist) closestDist = res.dist;
+
+      // Optical flow / inverse time-to-contact charging drive
+      const approachVel = Math.max(0, (prevDist - res.dist) / Math.max(0.008, dt));
+      l.opticalFlow = res.obj ? Math.min(1.5, approachVel / (state.speed * 1.4)) : 0;
+
+      const proximity = res.obj ? Math.pow(1 - res.dist / MAX_RANGE, 1.85) : 0;
+      const drive = proximity * (3.1 + l.opticalFlow * 2.1);
+
+      // R_diff resistive neighbor diffusion across the TM-72 array
+      const lt = prevT[Math.max(0, i - 1)];
+      const rt = prevT[Math.min(N - 1, i + 1)];
+      const diffT = (0.5 * (lt + rt) - prevT[i]) * state.diffGain * 7.5;
+
+      // Leak + charge integration onto Cbin (T_CACHE)
+      const leak = 1.65;
+      l.tCache += (drive - prevT[i] * leak + diffT) * dt * 2.8;
+      l.tCache = Math.max(0, Math.min(VDD_RAW + 0.15, l.tCache));
+
+      // Mate bridge T<->S smoothing (S_CACHE follows T_CACHE via mateGain)
+      const ls = prevS[Math.max(0, i - 1)];
+      const rs = prevS[Math.min(N - 1, i + 1)];
+      const diffS = (0.5 * (ls + rs) - prevS[i]) * state.diffGain * 4.5;
+      const bridgeI = (l.tCache - prevS[i]) * (0.4 + state.mateGain * 3.8);
+      l.sCache += (bridgeI - prevS[i] * 1.2 + diffS) * dt * 2.5;
+      l.sCache = Math.max(0, Math.min(VDD_RAW + 0.1, l.sCache));
+
+      // Comparator flush (Ufl spike) when vCmpP > VTH_EFF
+      const vCmpP = l.tCache * 0.68 + l.sCache * 0.36;
+      if (!l.flushing && vCmpP > state.vThEff) {
+        l.flushing = true;
+        l.flash = 1.0;
+        // Winner-take-all rail droop
+        state.droopV = Math.min(1.35, state.droopV + 0.045 * state.droopGain);
+      } else if (l.flushing && vCmpP < state.vThEff * 0.58) {
+        l.flushing = false;
+      }
+      if (l.flash > 0) l.flash = Math.max(0, l.flash - dt * 4.2);
+
+      if (l.flushing || l.flash > 0.35) {
+        spikeCount++;
+        const weight = (1 - res.dist / MAX_RANGE) * (1.2 + l.flash);
+        if (l.relAngle < 0) leftForce += weight;
+        else rightForce += weight;
+
+        if (res.obj) {
+          res.obj.inRoi = true;
+          minHitX = Math.min(minHitX, l.hitX);
+          minHitY = Math.min(minHitY, l.hitY);
+          maxHitX = Math.max(maxHitX, l.hitX);
+          maxHitY = Math.max(maxHitY, l.hitY);
+        }
+      }
+    }
+
+    state.activeSpikes = spikeCount;
+
+    // Digital GPU wake/sleep logic & safe corridor planning
+    let safeIdx = Math.floor(N / 2);
+    let bestClearScore = -1;
+    for (let i = 4; i < N - 4; i++) {
+      // Average distance over a 7-lane window
+      let sum = 0;
+      for (let k = -3; k <= 3; k++) sum += lanes[i + k].dist;
+      const centerBias = 1 - Math.abs(i / (N - 1) - 0.5) * 0.45;
+      const score = sum * centerBias;
+      if (score > bestClearScore) {
+        bestClearScore = score;
+        safeIdx = i;
+      }
+    }
+    state.safeCorridorAngle = lanes[safeIdx].relAngle;
+
+    let analogSteer = (leftForce - rightForce) * 145;
+    // Clamp extreme spike steering
+    analogSteer = Math.max(-440, Math.min(440, analogSteer));
+
+    // Build 11-feature sensory vector for the AI Pilot:
+    // 9 grouped lane sectors (8 lanes each) + normalized horizontal velocity + target waypoint error
+    for (let s = 0; s < 9; s++) {
+      let sum = 0;
+      for (let k = 0; k < 8; k++) {
+        const l = lanes[s * 8 + k];
+        const prox = l.hitObj ? Math.pow(1 - l.dist / MAX_RANGE, 1.4) : 0;
+        const val = state.mode === "digital" ? prox : Math.max(prox, l.tCache / VDD_RAW);
+        sum += val;
+      }
+      ai.inputs[s] = Math.min(1, (sum / 8) * 1.45);
+    }
+    ai.targetX = viewW * 0.5 + Math.sin(state.t * 0.35) * Math.min(140, viewW * 0.16);
+    const waypointErr = Math.max(-1, Math.min(1, (ai.targetX - drone.x) / (viewW * 0.45)));
+    ai.inputs[9] = Math.max(-1, Math.min(1, drone.vx / 260));
+    ai.inputs[10] = waypointErr;
+
+    const aiOut = forwardAI(ai.inputs, ai.genome);
+    const aiSteerCmd = aiOut[0] * 380;
+    const aiThrustMod = 0.85 + (aiOut[1] * 0.5 + 0.5) * 0.35; // 0.85x to 1.2x speed
+    ai.confidence = Math.min(1, Math.abs(aiOut[0]) * 0.75 + (1 - Math.abs(waypointErr)) * 0.35);
+    ai.overrideActive = state.pilotMode === "ai" && state.mode !== "digital" && spikeCount >= 6 && closestDist < 95;
+
+    // Update AI fitness & optional live evolution timer
+    ai.survivalSec += dt;
+    ai.fitness += dt * (1.0 - Math.abs(waypointErr) * 0.25) + (spikeCount > 0 ? dt * 0.4 : 0);
+    if (ai.survivalSec > ai.bestSec) ai.bestSec = ai.survivalSec;
+    if (ai.evolving) {
+      ai.evolveTimer += dt;
+      if (ai.evolveTimer >= 6.0) {
+        ai.evolveTimer = 0;
+        triggerNextGeneration("Live evolve");
+      }
+    }
+
+    // Mode-specific behavior
+    let finalSteer = 0;
+    const policySteer = state.pilotMode === "ai" ? (ai.overrideActive ? analogSteer * 0.72 + aiSteerCmd * 0.45 : aiSteerCmd) : analogSteer;
+
+    if (state.mode === "hybrid") {
+      // Wake Digital GPU only when multiple spikes/dense clutter occur
+      const clutterDetected = spikeCount >= 5 || (spikeCount >= 2 && closestDist < 125);
+      if (clutterDetected) {
+        if (state.gpuState === "SLEEP") {
+          state.gpuState = "WAKING";
+          pingPulses.push({ x: drone.x, y: drone.y, r: 10, alpha: 1.0 });
+          if (state.t - state.lastWakeLogTime > 1.2) {
+            state.lastWakeLogTime = state.t;
+            addLog("wake", "WAKE", `Interrupt! ${spikeCount} Ufl spikes -> GPU ROI`);
+          }
+        } else {
+          state.gpuState = "ACTIVE";
+        }
+        state.gpuWakeTimer = 0.75;
+        state.activeRoi =
+          minHitX < Infinity
+            ? {
+                x: Math.max(8, minHitX - 24),
+                y: Math.max(8, minHitY - 24),
+                w: Math.min(viewW - 16, maxHitX - minHitX + 48),
+                h: Math.min(viewH - 16, maxHitY - minHitY + 48)
+              }
+            : null;
+      } else {
+        state.gpuWakeTimer = Math.max(0, state.gpuWakeTimer - dt);
+        if (state.gpuWakeTimer <= 0) {
+          if (state.gpuState !== "SLEEP" && state.t - state.lastSleepLogTime > 2.2) {
+            state.lastSleepLogTime = state.t;
+            addLog("sleep", "SLEEP", "Clear corridor • Digital GPU sleeping");
+          }
+          state.gpuState = "SLEEP";
+          state.activeRoi = null;
+        }
+      }
+
+      // Blend instant analog reflex / AI policy with Digital GPU corridor planner when active
+      const plannerSteer = state.gpuState === "ACTIVE" ? state.safeCorridorAngle * 270 : 0;
+      finalSteer = policySteer * 0.85 + plannerSteer * 0.55;
+
+      const gpuWatts = state.gpuState === "SLEEP" ? 0 : state.gpuState === "WAKING" ? 4.2 : 11.5;
+      state.powerMw = 3.8 + spikeCount * 0.65 + gpuWatts * 1000;
+      state.latencyDisplay = state.gpuState === "ACTIVE" ? "14 µs + 4ms" : `${Math.round(9 + spikeCount * 1.4)} µs`;
+      state.gpuActiveRatio = state.gpuActiveRatio * 0.985 + (state.gpuState === "SLEEP" ? 0 : 1) * 0.015;
+    } else if (state.mode === "analog") {
+      // Analog-Only: always ultra-low power, instant reflexes, no global corridor planner
+      state.gpuState = "SLEEP";
+      state.activeRoi = null;
+      finalSteer = policySteer;
+      state.powerMw = 3.6 + spikeCount * 0.58;
+      state.latencyDisplay = `${Math.round(8 + spikeCount * 1.1)} µs`;
+      state.gpuActiveRatio = 0;
+    } else {
+      // Digital-Only (60Hz Frame GPU): high constant power, delayed steering (~24ms frame lag)
+      state.gpuState = "ACTIVE";
+      state.activeRoi =
+        minHitX < Infinity
+          ? { x: 16, y: 16, w: viewW - 32, h: viewH * 0.68 }
+          : null;
+      state.powerMw = 14800 + Math.random() * 1400; // ~15 Watts constant
+      state.latencyDisplay = "24.8 ms";
+      state.gpuActiveRatio = 1;
+
+      // Simulate ~2 frame latency queue
+      state.digitalBuffer.push(state.safeCorridorAngle * 290 + policySteer * 0.35);
+      if (state.digitalBuffer.length > 6) {
+        state.digitalSteerQueue = state.digitalBuffer.shift();
+      }
+      finalSteer = state.digitalSteerQueue;
+    }
+    if (state.pilotMode === "ai") {
+      state.distFlown += state.speed * (aiThrustMod - 1) * dt * 0.04;
+    }
+
+    // Track rolling average power in Watts
+    state.avgPowerW = state.avgPowerW * 0.97 + (state.powerMw / 1000) * 0.03;
+
+    // Gentle centering return when sky is clear
+    const centerPull = (viewW * 0.5 - drone.x) * (spikeCount === 0 ? 0.9 : 0.25);
+    drone.vx += (finalSteer + centerPull - drone.vx * 3.1) * dt * 2.2;
+    drone.vx = Math.max(-310, Math.min(310, drone.vx));
+    drone.x += drone.vx * dt;
+
+    // Arena edge bumpers
+    if (drone.x < 34) {
+      drone.x = 34;
+      drone.vx = Math.abs(drone.vx) * 0.5;
+    }
+    if (drone.x > viewW - 34) {
+      drone.x = viewW - 34;
+      drone.vx = -Math.abs(drone.vx) * 0.5;
+    }
+    drone.angle = Math.max(-0.48, Math.min(0.48, drone.vx * 0.0014));
+
+    // Drone trail
+    drone.trail.push({ x: drone.x, y: drone.y });
+    if (drone.trail.length > 26) drone.trail.shift();
+
+    // Update ping pulses
+    pingPulses.forEach((p) => {
+      p.r += 260 * dt;
+      p.alpha -= dt * 1.4;
+    });
+    pingPulses = pingPulses.filter((p) => p.alpha > 0);
+
+    // Collisions & dodged counting
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      if (!o.hit && checkCollision(o)) {
+        o.hit = true;
+        state.hits++;
+        state.hull = Math.max(0, state.hull - 8);
+        state.lastHitFlash = 1.0;
+        ai.fitness -= 4.5;
+        addLog("spike", "HIT", `Collision with ${o.kind} (${state.mode})`);
+        if (ai.evolving && state.pilotMode === "ai") {
+          triggerNextGeneration("Collision reset");
+        }
+      }
+      if (!o.passed && o.y > drone.y + 26) {
+        o.passed = true;
+        if (!o.hit) {
+          state.dodged++;
+          ai.fitness += 1.5;
+        }
+      }
+      if (o.y > viewH + 80) {
+        obstacles.splice(i, 1);
+      }
+    }
+
+    updateUI();
+  }
+
+  function updateUI() {
+    // Power formatting
+    const kPower = document.getElementById("kPower");
+    if (state.powerMw < 1000) {
+      kPower.textContent = `${state.powerMw.toFixed(1)} mW`;
+      kPower.style.color = "#34d399";
+    } else {
+      kPower.textContent = `${(state.powerMw / 1000).toFixed(2)} W`;
+      kPower.style.color = state.mode === "digital" ? "#fb7185" : "#f59e0b";
+    }
+    document.getElementById("kPowerHint").textContent = `Avg: ${state.avgPowerW.toFixed(2)} W`;
+
+    document.getElementById("kLatency").textContent = state.latencyDisplay;
+    document.getElementById("kLatHint").textContent =
+      state.mode === "digital" ? "60Hz frame lag" : "Ufl comparator";
+
+    document.getElementById("kVdd").textContent = `${state.vddRail.toFixed(2)} V`;
+    document.getElementById("kVthHint").textContent = `VTH_EFF: ${state.vThEff.toFixed(2)}V`;
+
+    const kGpu = document.getElementById("kGpu");
+    const arenaBadge = document.getElementById("arenaGpuBadge");
+    kGpu.textContent = state.gpuState;
+    arenaBadge.textContent = `GPU: ${state.gpuState}`;
+    arenaBadge.className = "badge";
+    if (state.gpuState === "SLEEP") {
+      kGpu.style.color = "#34d399";
+      arenaBadge.classList.add("sleep");
+    } else if (state.gpuState === "WAKING") {
+      kGpu.style.color = "#f59e0b";
+      arenaBadge.classList.add("waking");
+    } else {
+      kGpu.style.color = state.mode === "digital" ? "#fb7185" : "#a78bfa";
+      arenaBadge.classList.add("active-gpu");
+    }
+    document.getElementById("kGpuHint").textContent = `${Math.round(state.gpuActiveRatio * 100)}% duty cycle`;
+    document.getElementById("kDodged").textContent = String(state.dodged);
+    document.getElementById("kDistHint").textContent = `${Math.round(state.distFlown)} m flown`;
+    document.getElementById("kHits").textContent = String(state.hits);
+    document.getElementById("kShieldHint").textContent = `Hull: ${state.hull}%`;
+    document.getElementById("spikeCountBadge").textContent = `${state.activeSpikes} spikes`;
+    document.getElementById("wakeRatioBadge").textContent = state.activeRoi ? "ROI: LOCKED" : "ROI: IDLE";
+
+    // AI Telemetry
+    document.getElementById("aiGen").textContent = `GEN ${ai.gen}`;
+    document.getElementById("aiBest").textContent = `${ai.bestSec.toFixed(0)}s / ${ai.survivalSec.toFixed(0)}s`;
+    document.getElementById("aiFit").textContent = ai.fitness.toFixed(1);
+    document.getElementById("aiConfBadge").textContent = `CONF: ${Math.round(ai.confidence * 100)}%`;
+    const aiStatus = document.getElementById("aiStatus");
+    if (state.pilotMode !== "ai") {
+      aiStatus.textContent = "HEURISTIC";
+      aiStatus.style.color = "#7f99b4";
+    } else if (ai.overrideActive) {
+      aiStatus.textContent = "LIF OVERRIDE";
+      aiStatus.style.color = "#fb7185";
+    } else if (ai.evolving) {
+      aiStatus.textContent = "EVOLVING";
+      aiStatus.style.color = "#34d399";
+    } else {
+      aiStatus.textContent = "FLYING";
+      aiStatus.style.color = "#a78bfa";
+    }
+
+    // ELI5 Dynamic Callout
+    const box = document.getElementById("eli5Box");
+    const tag = document.getElementById("eli5Tag");
+    const txt = document.getElementById("eli5Text");
+    box.className = "eli5-box";
+    if (state.mode === "digital") {
+      box.classList.add("alert");
+      tag.textContent = "Digital-Only • Heavy & Laggy";
+      txt.textContent =
+        "Burning ~15W constantly to scan every pixel 60 times a second. The 24ms frame delay makes tight dodges feel sluggish.";
+    } else if (ai.overrideActive) {
+      box.classList.add("alert");
+      tag.textContent = "Analog Reflex Override!";
+      txt.textContent =
+        "A close obstacle spiked multiple LIF lanes at once, so the TM-ND-144 reflex hardware stepped in immediately to assist the AI Pilot.";
+    } else if (state.pilotMode === "ai" && ai.evolving) {
+      box.classList.add("warn");
+      tag.textContent = `Training AI • Generation ${ai.gen}`;
+      txt.textContent =
+        "Live neuroevolution active: keeping the best steering brain and mutating weights on collisions or every 6s to dodge smarter.";
+    } else if (state.activeSpikes >= 5 && state.mode === "hybrid") {
+      box.classList.add("warn");
+      tag.textContent = "SPIKE! Hybrid Handoff Active";
+      txt.textContent = `Reflex dodged in microseconds! ${state.activeSpikes} lanes fired, so TM-ND-144 woke the Digital GPU to map the safe gap.`;
+    } else if (state.droopV > 0.25) {
+      box.classList.add("warn");
+      tag.textContent = "VDD_RAIL Sag • Lateral Inhibition";
+      txt.textContent = `Lots of clutter caused voltage droop (${state.vddRail.toFixed(2)}V), raising VTH_EFF so only the closest threats keep firing.`;
+    } else if (state.activeSpikes > 0) {
+      tag.textContent = "Reflex Dodge • Analog Active";
+      txt.textContent =
+        "Analog buckets filled up from an approaching edge and spilled over instantly—steering away without waking the big GPU.";
+    } else {
+      tag.textContent = state.mode === "analog" ? "Cruising • Analog-Only" : "Cruising • Hybrid";
+      txt.textContent =
+        "Cruising on ~4 mW. Empty sky keeps the 72 LIF lanes quiet and the big Digital GPU fast asleep.";
+    }
+  }
+
+  // Render Arena Canvas
+  function renderArena() {
+    arenaCtx.fillStyle = "#02050a";
+    arenaCtx.fillRect(0, 0, viewW, viewH);
+
+    // Scrolling aerospace grid
+    const gridSize = 44;
+    const offsetY = (state.t * state.speed) % gridSize;
+    arenaCtx.strokeStyle = "rgba(56, 189, 248, 0.065)";
+    arenaCtx.lineWidth = 1;
+    arenaCtx.beginPath();
+    for (let x = 0; x <= viewW; x += gridSize) {
+      arenaCtx.moveTo(x, 0);
+      arenaCtx.lineTo(x, viewH);
+    }
+    for (let y = offsetY - gridSize; y <= viewH; y += gridSize) {
+      arenaCtx.moveTo(0, y);
+      arenaCtx.lineTo(viewW, y);
+    }
+    arenaCtx.stroke();
+
+    // Hit flash border
+    if (state.lastHitFlash > 0) {
+      arenaCtx.fillStyle = `rgba(251, 113, 133, ${state.lastHitFlash * 0.22})`;
+      arenaCtx.fillRect(0, 0, viewW, viewH);
+    }
+
+    // Wake-up ping pulses from drone
+    pingPulses.forEach((p) => {
+      arenaCtx.strokeStyle = `rgba(245, 158, 11, ${p.alpha * 0.7})`;
+      arenaCtx.lineWidth = 2;
+      arenaCtx.beginPath();
+      arenaCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      arenaCtx.stroke();
+    });
+
+    // Render 72-lane forward-looking radial sensor fan
+    for (let i = 0; i < N; i++) {
+      const l = lanes[i];
+      const chargeNorm = Math.min(1, l.tCache / state.vThEff);
+      let stroke = `rgba(30, 58, 95, ${0.14 + chargeNorm * 0.16})`;
+      let lw = 1;
+
+      if (l.flushing || l.flash > 0.35) {
+        stroke = `rgba(251, 113, 133, ${0.55 + l.flash * 0.45})`;
+        lw = 2.1;
+      } else if (chargeNorm > 0.35) {
+        stroke = `rgba(245, 158, 11, ${0.22 + chargeNorm * 0.55})`;
+        lw = 1.4;
+      }
+
+      arenaCtx.strokeStyle = stroke;
+      arenaCtx.lineWidth = lw;
+      arenaCtx.beginPath();
+      arenaCtx.moveTo(drone.x, drone.y);
+      arenaCtx.lineTo(l.hitX, l.hitY);
+      arenaCtx.stroke();
+
+      if (l.flushing || l.flash > 0.4) {
+        arenaCtx.fillStyle = "#fb7185";
+        arenaCtx.beginPath();
+        arenaCtx.arc(l.hitX, l.hitY, 3.2, 0, Math.PI * 2);
+        arenaCtx.fill();
+      }
+    }
+
+    // Digital GPU Safe Corridor beam (when active in hybrid or digital mode)
+    if (state.gpuState === "ACTIVE" || state.mode === "digital") {
+      const corrAngle = drone.angle + state.safeCorridorAngle;
+      const cx = drone.x + Math.sin(corrAngle) * 195;
+      const cy = drone.y - Math.cos(corrAngle) * 195;
+      arenaCtx.strokeStyle = "rgba(167, 139, 250, 0.72)";
+      arenaCtx.lineWidth = 3;
+      arenaCtx.setLineDash([7, 5]);
+      arenaCtx.beginPath();
+      arenaCtx.moveTo(drone.x, drone.y);
+      arenaCtx.lineTo(cx, cy);
+      arenaCtx.stroke();
+      arenaCtx.setLineDash([]);
+    }
+
+    // Active ROI Bounding Box handed to Digital GPU
+    if (state.activeRoi && state.mode === "hybrid") {
+      const r = state.activeRoi;
+      arenaCtx.strokeStyle = "rgba(167, 139, 250, 0.65)";
+      arenaCtx.lineWidth = 1.5;
+      arenaCtx.setLineDash([6, 4]);
+      arenaCtx.strokeRect(r.x, r.y, r.w, r.h);
+      arenaCtx.setLineDash([]);
+      arenaCtx.fillStyle = "#a78bfa";
+      arenaCtx.font = "bold 9px ui-monospace, monospace";
+      arenaCtx.fillText("ROI -> DIGITAL GPU", r.x + 6, Math.max(12, r.y - 5));
+    }
+
+    // Obstacles
+    obstacles.forEach((o) => {
+      arenaCtx.save();
+      if (o.kind === "pillar") {
+        arenaCtx.fillStyle = o.hit ? "rgba(251, 113, 133, 0.55)" : "rgba(15, 29, 48, 0.96)";
+        arenaCtx.strokeStyle = o.inRoi ? "#fb7185" : o.hit ? "#fb7185" : "rgba(125, 211, 252, 0.42)";
+        arenaCtx.lineWidth = o.inRoi ? 2.2 : 1.5;
+        arenaCtx.beginPath();
+        arenaCtx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+        arenaCtx.fill();
+        arenaCtx.stroke();
+      } else if (o.kind === "branch") {
+        arenaCtx.fillStyle = o.hit ? "rgba(251, 113, 133, 0.55)" : "rgba(38, 28, 16, 0.94)";
+        arenaCtx.strokeStyle = o.inRoi ? "#fb7185" : "rgba(245, 158, 11, 0.68)";
+        arenaCtx.lineWidth = 1.8;
+        arenaCtx.beginPath();
+        arenaCtx.roundRect(o.x - o.w * 0.5, o.y - o.h * 0.5, o.w, o.h, 6);
+        arenaCtx.fill();
+        arenaCtx.stroke();
+      } else {
+        arenaCtx.fillStyle = o.hit ? "rgba(251, 113, 133, 0.55)" : "rgba(16, 26, 42, 0.96)";
+        arenaCtx.strokeStyle = o.inRoi ? "#fb7185" : "rgba(56, 189, 248, 0.48)";
+        arenaCtx.lineWidth = 1.8;
+        arenaCtx.beginPath();
+        arenaCtx.roundRect(o.x - o.w * 0.5, o.y - o.h * 0.5, o.w, o.h, 4);
+        arenaCtx.fill();
+        arenaCtx.stroke();
+      }
+      arenaCtx.restore();
+    });
+
+    // Drone trail
+    if (drone.trail.length > 1) {
+      arenaCtx.strokeStyle = "rgba(56, 189, 248, 0.45)";
+      arenaCtx.lineWidth = 2.5;
+      arenaCtx.beginPath();
+      drone.trail.forEach((pt, idx) => {
+        const tx = pt.x;
+        const ty = pt.y + (drone.trail.length - 1 - idx) * 3.8;
+        if (idx === 0) arenaCtx.moveTo(tx, ty);
+        else arenaCtx.lineTo(tx, ty);
+      });
+      arenaCtx.stroke();
+    }
+
+    // Steering vector arrow
+    const steerLen = Math.min(85, Math.abs(drone.vx) * 0.28);
+    if (steerLen > 4) {
+      const dir = Math.sign(drone.vx);
+      arenaCtx.strokeStyle = "#38bdf8";
+      arenaCtx.lineWidth = 2.5;
+      arenaCtx.beginPath();
+      arenaCtx.moveTo(drone.x, drone.y);
+      arenaCtx.lineTo(drone.x + dir * steerLen, drone.y - 14);
+      arenaCtx.stroke();
+    }
+
+    // Drone chassis (top-down quadcopter)
+    arenaCtx.save();
+    arenaCtx.translate(drone.x, drone.y);
+    arenaCtx.rotate(drone.angle);
+    // Arms
+    arenaCtx.strokeStyle = "#bae6fd";
+    arenaCtx.lineWidth = 2.5;
+    arenaCtx.beginPath();
+    arenaCtx.moveTo(-13, -11); arenaCtx.lineTo(13, 11);
+    arenaCtx.moveTo(13, -11); arenaCtx.lineTo(-13, 11);
+    arenaCtx.stroke();
+    // Rotors
+    const rotorPts = [[-13, -11], [13, -11], [-13, 11], [13, 11]];
+    rotorPts.forEach(([rx, ry]) => {
+      arenaCtx.fillStyle = "rgba(56, 189, 248, 0.22)";
+      arenaCtx.strokeStyle = "#38bdf8";
+      arenaCtx.lineWidth = 1.2;
+      arenaCtx.beginPath();
+      arenaCtx.arc(rx, ry, 6.5, 0, Math.PI * 2);
+      arenaCtx.fill();
+      arenaCtx.stroke();
+    });
+    // Body
+    arenaCtx.fillStyle = state.gpuState === "SLEEP" ? "#34d399" : "#38bdf8";
+    arenaCtx.beginPath();
+    arenaCtx.moveTo(0, -13);
+    arenaCtx.lineTo(8, 9);
+    arenaCtx.lineTo(0, 5);
+    arenaCtx.lineTo(-8, 9);
+    arenaCtx.closePath();
+    arenaCtx.fill();
+    arenaCtx.restore();
+
+    // Rail Sag indicator bar inside canvas bottom-left
+    const barW = 128;
+    const railFrac = Math.max(0, Math.min(1, (state.vddRail - 2.3) / 1.0));
+    arenaCtx.fillStyle = "rgba(4, 10, 20, 0.82)";
+    arenaCtx.fillRect(12, viewH - 28, barW + 16, 18);
+    arenaCtx.strokeStyle = "rgba(125,211,252,0.28)";
+    arenaCtx.strokeRect(12, viewH - 28, barW + 16, 18);
+    arenaCtx.fillStyle = state.droopV > 0.25 ? "#f59e0b" : "#34d399";
+    arenaCtx.fillRect(18, viewH - 22, barW * railFrac, 6);
+    arenaCtx.fillStyle = "#bae6fd";
+    arenaCtx.font = "bold 9px ui-monospace, monospace";
+    arenaCtx.fillText(`VDD ${state.vddRail.toFixed(2)}V`, 18, viewH - 33);
+  }
+
+  // Render Mini Neural Network Activation Visualizer (11 -> 8 -> 2)
+  function renderNN() {
+    const w = nnCanvas.width;
+    const h = nnCanvas.height;
+    nnCtx.fillStyle = "#03060c";
+    nnCtx.fillRect(0, 0, w, h);
+
+    const xCols = [34, w * 0.52, w - 42];
+    const inPts = [];
+    for (let i = 0; i < NN_IN; i++) {
+      inPts.push({ x: xCols[0], y: 10 + (i / (NN_IN - 1)) * (h - 20) });
+    }
+    const hidPts = [];
+    for (let i = 0; i < NN_HID; i++) {
+      hidPts.push({ x: xCols[1], y: 14 + (i / (NN_HID - 1)) * (h - 28) });
+    }
+    const outPts = [
+      { x: xCols[2], y: h * 0.34 },
+      { x: xCols[2], y: h * 0.68 }
+    ];
+
+    // Draw weights (Input -> Hidden)
+    for (let i = 0; i < NN_IN; i++) {
+      const a = inPts[i];
+      const act = Math.abs(ai.inputs[i]);
+      if (act < 0.08) continue;
+      for (let j = 0; j < NN_HID; j++) {
+        const wVal = ai.genome.w1[i * NN_HID + j];
+        nnCtx.strokeStyle = wVal >= 0
+          ? `rgba(52, 211, 153, ${Math.min(0.65, act * Math.abs(wVal))})`
+          : `rgba(251, 113, 133, ${Math.min(0.65, act * Math.abs(wVal))})`;
+        nnCtx.lineWidth = 0.8 + act * 0.9;
+        nnCtx.beginPath();
+        nnCtx.moveTo(a.x, a.y);
+        nnCtx.lineTo(hidPts[j].x, hidPts[j].y);
+        nnCtx.stroke();
+      }
+    }
+
+    // Draw weights (Hidden -> Output)
+    for (let j = 0; j < NN_HID; j++) {
+      const act = Math.abs(ai.hidden[j]);
+      for (let o = 0; o < NN_OUT; o++) {
+        const wVal = ai.genome.w2[j * NN_OUT + o];
+        nnCtx.strokeStyle = wVal >= 0
+          ? `rgba(56, 189, 248, ${Math.min(0.75, 0.12 + act * Math.abs(wVal))})`
+          : `rgba(245, 158, 11, ${Math.min(0.75, 0.12 + act * Math.abs(wVal))})`;
+        nnCtx.lineWidth = 1.0 + act * 1.1;
+        nnCtx.beginPath();
+        nnCtx.moveTo(hidPts[j].x, hidPts[j].y);
+        nnCtx.lineTo(outPts[o].x, outPts[o].y);
+        nnCtx.stroke();
+      }
+    }
+
+    // Draw Input Nodes
+    for (let i = 0; i < NN_IN; i++) {
+      const v = ai.inputs[i];
+      nnCtx.fillStyle = i >= 9 ? "#38bdf8" : (v > 0.35 ? "#fb7185" : "#1e3a5f");
+      nnCtx.beginPath();
+      nnCtx.arc(inPts[i].x, inPts[i].y, 3.2, 0, Math.PI * 2);
+      nnCtx.fill();
+    }
+
+    // Draw Hidden Nodes
+    for (let j = 0; j < NN_HID; j++) {
+      const v = ai.hidden[j];
+      nnCtx.fillStyle = v >= 0 ? `rgba(167,139,250,${0.3 + Math.abs(v) * 0.7})` : `rgba(245,158,11,${0.3 + Math.abs(v) * 0.7})`;
+      nnCtx.beginPath();
+      nnCtx.arc(hidPts[j].x, hidPts[j].y, 4.2, 0, Math.PI * 2);
+      nnCtx.fill();
+    }
+
+    // Draw Output Nodes + labels
+    const outLabels = ["STEER", "THRUST"];
+    for (let o = 0; o < NN_OUT; o++) {
+      const v = ai.outputs[o];
+      nnCtx.fillStyle = o === 0 ? "#38bdf8" : "#34d399";
+      nnCtx.beginPath();
+      nnCtx.arc(outPts[o].x, outPts[o].y, 5.5, 0, Math.PI * 2);
+      nnCtx.fill();
+      nnCtx.fillStyle = "#e5f1fb";
+      nnCtx.font = "bold 8px ui-monospace, monospace";
+      nnCtx.fillText(outLabels[o], outPts[o].x + 9, outPts[o].y - 2);
+      nnCtx.fillStyle = "#7f99b4";
+      nnCtx.fillText(v.toFixed(2), outPts[o].x + 9, outPts[o].y + 8);
+    }
+    nnCtx.fillStyle = "#7f99b4";
+    nnCtx.font = "8px ui-monospace, monospace";
+    nnCtx.fillText("9 SECT", 4, h - 4);
+    nnCtx.fillText("V+WP", 4, 9);
+  }
+
+  // Render 72-lane LIF Oscilloscope
+  function renderScope() {
+    const w = scopeCanvas.width;
+    const h = scopeCanvas.height;
+    scopeCtx.fillStyle = "#03060c";
+    scopeCtx.fillRect(0, 0, w, h);
+
+    // Threshold line (VTH_EFF)
+    const vthY = h - (state.vThEff / 3.7) * (h - 14) - 6;
+    scopeCtx.strokeStyle = "rgba(52, 211, 153, 0.72)";
+    scopeCtx.lineWidth = 1.2;
+    scopeCtx.setLineDash([4, 4]);
+    scopeCtx.beginPath();
+    scopeCtx.moveTo(0, vthY);
+    scopeCtx.lineTo(w, vthY);
+    scopeCtx.stroke();
+    scopeCtx.setLineDash([]);
+
+    // Active spike bars
+    const bw = w / N;
+    for (let i = 0; i < N; i++) {
+      const l = lanes[i];
+      if (l.flushing || l.flash > 0.35) {
+        scopeCtx.fillStyle = `rgba(251, 113, 133, ${0.28 + l.flash * 0.45})`;
+        scopeCtx.fillRect(i * bw, 0, Math.max(1.5, bw - 0.5), h);
+      }
+    }
+
+    // S_CACHE trace (violet)
+    scopeCtx.strokeStyle = "#a78bfa";
+    scopeCtx.lineWidth = 1.6;
+    scopeCtx.beginPath();
+    for (let i = 0; i < N; i++) {
+      const x = (i / (N - 1)) * w;
+      const y = h - (lanes[i].sCache / 3.7) * (h - 14) - 6;
+      if (i === 0) scopeCtx.moveTo(x, y);
+      else scopeCtx.lineTo(x, y);
+    }
+    scopeCtx.stroke();
+
+    // T_CACHE trace (amber)
+    scopeCtx.strokeStyle = "#f59e0b";
+    scopeCtx.lineWidth = 2.0;
+    scopeCtx.beginPath();
+    for (let i = 0; i < N; i++) {
+      const x = (i / (N - 1)) * w;
+      const y = h - (lanes[i].tCache / 3.7) * (h - 14) - 6;
+      if (i === 0) scopeCtx.moveTo(x, y);
+      else scopeCtx.lineTo(x, y);
+    }
+    scopeCtx.stroke();
+  }
+
+  // Pointer interactions: place obstacles or wind nudge
+  let pointerDown = false;
+  function handlePointer(e, isClick) {
+    const rect = arenaCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (state.tool === "obstacle" && isClick) {
+      spawnObstacle(x, y, "pillar");
+    } else if (state.tool === "wind") {
+      state.windVec.x = (x - drone.x) * 1.4;
+      state.windVec.timer = 0.25;
+    }
+  }
+  arenaCanvas.addEventListener("pointerdown", (e) => {
+    pointerDown = true;
+    arenaCanvas.setPointerCapture(e.pointerId);
+    handlePointer(e, true);
+  });
+  arenaCanvas.addEventListener("pointermove", (e) => {
+    if (pointerDown && state.tool === "wind") handlePointer(e, false);
+  });
+  arenaCanvas.addEventListener("pointerup", () => { pointerDown = false; });
+
+  // UI Bindings
+  document.getElementById("modeSelect").addEventListener("change", (e) => {
+    state.mode = e.target.value;
+    state.digitalBuffer = [];
+    addLog("plan", "MODE", `Switched to ${state.mode.toUpperCase()}`);
+  });
+  document.getElementById("pilotSelect").addEventListener("change", (e) => {
+    state.pilotMode = e.target.value;
+    addLog("plan", "PILOT", `Policy: ${state.pilotMode === "ai" ? "AI Neural Net" : "Reflex Heuristic"}`);
+  });
+  const btnEvolve = document.getElementById("btnEvolve");
+  btnEvolve.addEventListener("click", () => {
+    ai.evolving = !ai.evolving;
+    ai.evolveTimer = 0;
+    btnEvolve.textContent = ai.evolving ? "🧬 Evolving (ON)" : "🧬 Train / Evolve AI";
+    btnEvolve.classList.toggle("active", ai.evolving);
+    if (ai.evolving) {
+      state.pilotMode = "ai";
+      document.getElementById("pilotSelect").value = "ai";
+      triggerNextGeneration("Training started");
+    }
+  });
+  document.getElementById("btnWave").addEventListener("click", spawnObstacleWave);
+  const btnPause = document.getElementById("btnPause");
+  btnPause.addEventListener("click", () => {
+    state.running = !state.running;
+    btnPause.textContent = state.running ? "❚❚ Pause" : "▶ Play";
+    btnPause.classList.toggle("active", state.running);
+  });
+  document.getElementById("btnReset").addEventListener("click", resetSim);
+
+  document.querySelectorAll(".tool-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.tool = btn.dataset.tool;
+      document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+  });
+
+  const bindSlider = (id, valId, key, fmt) => {
+    const el = document.getElementById(id);
+    const vEl = document.getElementById(valId);
+    el.addEventListener("input", () => {
+      state[key] = Number(el.value);
+      vEl.textContent = fmt(state[key]);
+    });
+  };
+  bindSlider("sDensity", "vDensity", "density", (v) => `${v.toFixed(1)}x`);
+  bindSlider("sMate", "vMate", "mateGain", (v) => v.toFixed(2));
+  bindSlider("sDroop", "vDroop", "droopGain", (v) => v.toFixed(2));
+  bindSlider("sDiff", "vDiff", "diffGain", (v) => v.toFixed(2));
+  bindSlider("sSpeed", "vSpeed", "speed", (v) => String(v));
+
+  window.addEventListener("resize", resizeCanvas);
+
+  // Main Animation Loop
+  let lastNow = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+    lastNow = now;
+    if (state.running) step(dt);
+    renderArena();
+    renderNN();
+    renderScope();
+    requestAnimationFrame(loop);
+  }
+
+  window.onload = () => {
+    resizeCanvas();
+    resetSim();
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>
